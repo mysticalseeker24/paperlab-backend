@@ -52,7 +52,7 @@ def _reset_ids():
 # ══════════════════════════════════════════════════════
 async def _build_diagram_xml_with_ai(plan: DiagramPlan) -> Optional[str]:
     """
-    Use OpenRouter (Claude Sonnet 4) to generate professional mxGraph XML.
+    Use the configured OpenRouter model to generate professional mxGraph XML.
     Returns the XML string, or None if AI generation fails.
     """
     if not OPENROUTER_API_KEY:

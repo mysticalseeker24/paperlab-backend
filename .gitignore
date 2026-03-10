@@ -42,6 +42,8 @@ Thumbs.db
 #  Output & Generated Files
 # ──────────────────────────────────────────────
 output/
+paperlab.db
+*.sqlite3
 
 # ──────────────────────────────────────────────
 #  Uploaded / Test PDFs

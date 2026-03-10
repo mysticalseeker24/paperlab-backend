@@ -19,7 +19,7 @@ from app.models.schemas import (
     GeneratedLatex,
     LatexTemplate,
 )
-from app.config import GEMINI_API_KEY, GEMINI_MODEL, GROK_API_KEY, GROK_MODEL, GROK_BASE_URL, OPENROUTER_API_KEY, TEMPLATE_DIR
+from app.config import OPENROUTER_API_KEY, TEMPLATE_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -156,78 +156,6 @@ RULES:
 9. Start from \\begin{{document}} content, not the preamble
 
 Return ONLY the LaTeX body content."""
-
-
-async def write_with_gemini(
-    analysis: PaperAnalysis,
-    diagrams: list[GeneratedDiagram],
-    template: LatexTemplate,
-) -> str:
-    """Use Gemini to write professional LaTeX."""
-    from app.utils.gemini_client import gemini_generate
-
-    sections_text = "\n\n".join(
-        f"{'#' * s.level} {s.title}\n{s.content}"
-        for s in analysis.sections
-    )
-
-    figures_text = "\n".join(
-        f"- {d.figure_label}: \"{d.caption}\" → insert after section {d.target_section}"
-        for d in diagrams
-    )
-
-    prompt = LATEX_PROMPT.format(
-        title=analysis.metadata.title,
-        authors=", ".join(analysis.metadata.authors) or "Authors",
-        template=template.value.upper(),
-        sections=sections_text[:50000],
-        figures=figures_text,
-    )
-
-    return await gemini_generate(prompt)
-
-
-async def write_with_groq(
-    analysis: PaperAnalysis,
-    diagrams: list[GeneratedDiagram],
-    template: LatexTemplate,
-) -> str:
-    """Use Groq (LLaMA 3.3) to write professional LaTeX."""
-    import openai
-
-    client = openai.OpenAI(
-        api_key=GROK_API_KEY,
-        base_url=GROK_BASE_URL,
-    )
-
-    sections_text = "\n\n".join(
-        f"{'#' * s.level} {s.title}\n{s.content}"
-        for s in analysis.sections
-    )
-
-    figures_text = "\n".join(
-        f"- {d.figure_label}: \"{d.caption}\" → insert after section {d.target_section}"
-        for d in diagrams
-    )
-
-    prompt = LATEX_PROMPT.format(
-        title=analysis.metadata.title,
-        authors=", ".join(analysis.metadata.authors) or "Authors",
-        template=template.value.upper(),
-        sections=sections_text[:25000],
-        figures=figures_text,
-    )
-
-    response = client.chat.completions.create(
-        model=GROK_MODEL,
-        messages=[
-            {"role": "system", "content": "You are an expert LaTeX writer for academic papers. Output ONLY the LaTeX body content."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.2,
-    )
-
-    return response.choices[0].message.content.strip()
 
 
 async def write_with_openrouter(
@@ -430,7 +358,7 @@ async def write_latex(
     out = Path(output_dir) if output_dir else Path("output")
     out.mkdir(parents=True, exist_ok=True)
 
-    # Try AI-powered writing first (OpenRouter → Groq → Gemini → local)
+    # Try AI-powered writing first (OpenRouter → local)
     if OPENROUTER_API_KEY:
         logger.info("Using OpenRouter (primary) for LaTeX writing...")
         try:
@@ -448,40 +376,6 @@ async def write_latex(
             return local_result
         except Exception as e:
             logger.warning(f"OpenRouter LaTeX writing failed: {e}")
-
-    if GROK_API_KEY:
-        logger.info("Using Groq for LaTeX writing (fallback)...")
-        try:
-            body = await write_with_groq(analysis, diagrams, template)
-            local_result = write_locally(analysis, diagrams, template)
-            local_result.main_tex = local_result.preamble + "\n" + body
-
-            (out / "main.tex").write_text(local_result.main_tex, encoding="utf-8")
-            if local_result.references_bib:
-                (out / "references.bib").write_text(local_result.references_bib, encoding="utf-8")
-
-            logger.info(f"  ✓ main.tex written ({len(local_result.main_tex)} chars)")
-            logger.info(f"  ✓ references.bib written ({len(local_result.references_bib)} chars)")
-            return local_result
-        except Exception as e:
-            logger.warning(f"Groq LaTeX writing failed: {e}")
-
-    if GEMINI_API_KEY:
-        logger.info("Using Gemini for LaTeX writing (fallback)...")
-        try:
-            body = await write_with_gemini(analysis, diagrams, template)
-            local_result = write_locally(analysis, diagrams, template)
-            local_result.main_tex = local_result.preamble + "\n" + body
-
-            (out / "main.tex").write_text(local_result.main_tex, encoding="utf-8")
-            if local_result.references_bib:
-                (out / "references.bib").write_text(local_result.references_bib, encoding="utf-8")
-
-            logger.info(f"  ✓ main.tex written ({len(local_result.main_tex)} chars)")
-            logger.info(f"  ✓ references.bib written ({len(local_result.references_bib)} chars)")
-            return local_result
-        except Exception as e:
-            logger.warning(f"Gemini LaTeX writing failed: {e}")
 
     logger.info("Using local template engine for LaTeX...")
     result = write_locally(analysis, diagrams, template)

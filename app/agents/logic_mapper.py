@@ -5,7 +5,7 @@ Stage 2: Analyzes the structured paper and identifies exactly WHERE
 diagrams are needed, WHAT TYPE of diagram, and WHAT entities/relationships
 each diagram should contain.
 
-AI Backend: Grok-3 (Reasoning) or Gemini (fallback).
+AI Backend: OpenRouter primary, local heuristic fallback.
 """
 
 import re
@@ -21,7 +21,7 @@ from app.models.schemas import (
     DiagramRelationship,
     DiagramType,
 )
-from app.config import GEMINI_API_KEY, GEMINI_MODEL, GROK_API_KEY, GROK_MODEL, GROK_BASE_URL, OPENROUTER_API_KEY
+from app.config import OPENROUTER_API_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -85,52 +85,6 @@ RULES:
 Return ONLY valid JSON, no markdown fences."""
 
 
-async def map_with_gemini(analysis: PaperAnalysis) -> MappingResult:
-    """Use Gemini to identify diagram opportunities."""
-    from app.utils.gemini_client import gemini_generate
-
-    sections_text = "\n\n".join(
-        f"[{s.section_id}] {s.title} (level {s.level}):\n{s.content[:2000]}"
-        for s in analysis.sections
-    )
-
-    prompt = MAPPING_PROMPT.format(
-        title=analysis.metadata.title,
-        thesis=analysis.thesis_statement,
-        methodology=analysis.methodology_summary,
-        sections_text=sections_text[:60000],
-    )
-
-    response_text = await gemini_generate(prompt)
-
-    # Clean markdown fences
-    if response_text.startswith("```"):
-        response_text = re.sub(r"```(?:json)?\s*", "", response_text)
-        response_text = response_text.rstrip("`").strip()
-
-    data = json.loads(response_text)
-
-    diagrams = []
-    for d in data.get("diagrams", []):
-        entities = [DiagramEntity(**e) for e in d.get("entities", [])]
-        relationships = [DiagramRelationship(**r) for r in d.get("relationships", [])]
-        diagrams.append(DiagramPlan(
-            diagram_id=d["diagram_id"],
-            title=d["title"],
-            diagram_type=d.get("diagram_type", "architecture"),
-            target_section=d.get("target_section", ""),
-            caption=d.get("caption", ""),
-            entities=entities,
-            relationships=relationships,
-            context_text=d.get("context_text", ""),
-        ))
-
-    return MappingResult(
-        diagrams=diagrams,
-        reasoning=data.get("reasoning", ""),
-    )
-
-
 # ──────────────────────────────────────────────────────
 #  OPENROUTER-POWERED MAPPING
 # ──────────────────────────────────────────────────────
@@ -157,64 +111,6 @@ async def map_with_openrouter(analysis: PaperAnalysis) -> MappingResult:
         max_tokens=16384,
     )
 
-    if response_text.startswith("```"):
-        response_text = re.sub(r"```(?:json)?\s*", "", response_text)
-        response_text = response_text.rstrip("`").strip()
-
-    data = json.loads(response_text)
-
-    diagrams = []
-    for d in data.get("diagrams", []):
-        entities = [DiagramEntity(**e) for e in d.get("entities", [])]
-        relationships = [DiagramRelationship(**r) for r in d.get("relationships", [])]
-        diagrams.append(DiagramPlan(
-            diagram_id=d["diagram_id"],
-            title=d["title"],
-            diagram_type=d.get("diagram_type", "architecture"),
-            target_section=d.get("target_section", ""),
-            caption=d.get("caption", ""),
-            entities=entities,
-            relationships=relationships,
-            context_text=d.get("context_text", ""),
-        ))
-
-    return MappingResult(
-        diagrams=diagrams,
-        reasoning=data.get("reasoning", ""),
-    )
-
-
-async def map_with_grok(analysis: PaperAnalysis) -> MappingResult:
-    """Use xAI Grok-3 for reasoning-heavy diagram identification."""
-    import openai
-
-    client = openai.OpenAI(
-        api_key=GROK_API_KEY,
-        base_url=GROK_BASE_URL,
-    )
-
-    sections_text = "\n\n".join(
-        f"[{s.section_id}] {s.title}:\n{s.content[:2000]}"
-        for s in analysis.sections
-    )
-
-    prompt = MAPPING_PROMPT.format(
-        title=analysis.metadata.title,
-        thesis=analysis.thesis_statement,
-        methodology=analysis.methodology_summary,
-        sections_text=sections_text[:40000],
-    )
-
-    response = client.chat.completions.create(
-        model=GROK_MODEL,
-        messages=[
-            {"role": "system", "content": "You are an expert at analyzing research papers and planning technical diagrams. Return only valid JSON."},
-            {"role": "user", "content": prompt}
-        ],
-        temperature=0.3,
-    )
-
-    response_text = response.choices[0].message.content.strip()
     if response_text.startswith("```"):
         response_text = re.sub(r"```(?:json)?\s*", "", response_text)
         response_text = response_text.rstrip("`").strip()
@@ -435,27 +331,13 @@ async def map_diagrams(analysis: PaperAnalysis) -> MappingResult:
     Main entry point for the Logic Mapper Agent.
     Identifies diagram opportunities across the paper.
     """
-    # Priority: OpenRouter → Groq → Gemini → local
+    # Priority: OpenRouter → local
     if OPENROUTER_API_KEY:
         logger.info("Using OpenRouter (primary) for diagram mapping...")
         try:
             return await map_with_openrouter(analysis)
         except Exception as e:
             logger.warning(f"OpenRouter mapping failed: {e}")
-
-    if GROK_API_KEY:
-        logger.info("Using Groq for diagram mapping (fallback)...")
-        try:
-            return await map_with_grok(analysis)
-        except Exception as e:
-            logger.warning(f"Groq mapping failed: {e}")
-
-    if GEMINI_API_KEY:
-        logger.info("Using Gemini for diagram mapping (fallback)...")
-        try:
-            return await map_with_gemini(analysis)
-        except Exception as e:
-            logger.warning(f"Gemini mapping failed: {e}")
 
     logger.info("Using local heuristic diagram mapping...")
     return map_locally(analysis)

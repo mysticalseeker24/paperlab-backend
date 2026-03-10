@@ -1,0 +1,162 @@
+## Session Log (Newest First)
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Documentation gap closure for Image Studio zoom controls and AtlasCloud runtime behavior, plus B0/architecture verification.
+
+#### What This Session Did
+- Added missing context notes for Image Studio zoom controls (zoom in, zoom out, reset, fit-to-diagram) used in Tier A preview and Tier B editable canvas experience.
+- Added missing context notes for AtlasCloud runtime hardening: API host normalization and resilient polling via prediction endpoint with result fallback.
+- Performed explicit verification pass against backend implementation plan checkpoints.
+
+#### Verification Outcome
+- **B0 Foundation**: `PARTIALLY ACHIEVED`.
+	- Achieved: dependency additions, DB layer files (`app/db/*`), Alembic setup, image_jobs migration, and environment settings for DB/ARQ.
+	- Not yet achieved: the broader initial schema (`users`, `projects`, `papers`, `jobs`, `image_assets`, `diagrams`, `artifacts`) and pgvector migration were not implemented.
+- **Architecture Target**: `PARTIALLY ACHIEVED`.
+	- Achieved: router/service/db/worker structure exists for Image Studio vertical slice (`app/api/routers`, `app/services`, `app/db`, `app/workers`) and durable `image_jobs` state.
+	- Not yet achieved: monolithic pipeline routes/orchestration still centered in `app/main.py` and `app/pipeline.py`; full pipeline migration to routerized service/worker architecture is pending (B2+).
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Env-driven provider consolidation and backend documentation realignment.
+
+#### What This Session Did
+- Aligned runtime `.env` with the updated `.env.example` contract and corrected Atlas defaults.
+- Removed Groq/Gemini-key/Nano-Banana code paths from backend runtime modules (`config`, `main`, ingestion/mapping/latex/visual agents).
+- Deleted deprecated `app/utils/gemini_client.py` and removed Gemini SDK dependency from `requirements.txt`.
+- Updated `.agent/context.md` (sync-required pair) and backend architecture notes for the current OpenRouter + Atlas model surface.
+- Rewrote backend `README.md` to match current endpoints, env keys, and repository identity.
+
+#### Validation
+- Backend compile checks executed for modified Python modules.
+- Follow-up grep verification used to confirm deprecated provider key references were removed from backend app code.
+
+### Session: 2026-03-09 | Agent: Antigravity | Model: Gemini 2.5 Pro
+**State**: `POST-EXECUTION`
+**Scope**: Diagnosing Redis and Atlas Connection Issues
+
+#### What This Session Did
+- Fixed the ARQ Redis Timeout delay. ARQ was configured with the default 5 retries causing a 10s wait before hitting the local inline fallback. Set `conn_retries=1` and `conn_timeout=1`.
+- Fixed the Atlas Cloud 404 error. The base URL was pointing to `www.atlascloud.ai\api\v1` (the frontend domain) instead of `api.atlascloud.ai\v1`.
+- Verified 100% sync of `.agent/context.md` files across both codebases.
+
+
+
+### Session: 2026-03-09 | Agent: Antigravity | Model: Gemini 2.5 Pro
+**State**: `POST-EXECUTION`
+**Scope**: F1+B1 End-to-End Image Generation Validation.
+
+#### What This Session Did
+- Initialized local development servers inside the Python Virtual Environment and via `npm run dev`.
+- Fired a headless browser subagent to perform an end-to-end test of the `http://localhost:3000/image-gen` UI.
+- The subagent generated a "Tier B (SVG)" request for a system architecture diagram.
+
+#### Validation
+- **SUCCESS**: The B1 backend correctly persisted and synthesized the job. The Custom NeoBrutalist UI loader correctly polled the status until completion. The Interactive SVG Canvas properly rendered the Tier B output from the AI pipeline, displaying a manipulatable set of flowchart nodes. 
+- Recorded all proof of work and media in the project walkthrough.
+
+
+
+### Session: 2026-03-09 | Agent: Antigravity | Model: Gemini 2.5 Pro
+**State**: `VERIFICATION`
+**Scope**: F1+B1 System Verification & Virtual Environment Rule Enfcormenent.
+
+#### What This Session Did
+- Appended a strict rule to the synchronized `context.md` files: **The backend must ALWAYS be run inside a Python Virtual Environment (`.venv` or `venv`).**
+- Executing backend server inside a newly created Python `venv` using port `8001`.
+
+
+
+### Session: 2026-03-09 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Local env provisioning and default port migration to 8001
+
+#### What This Session Did
+- Created backend runtime `.env` for local operation with SQLite and provided AI keys.
+- Updated backend defaults from port `8000` to `8001` in `app/config.py` and `.env.example`.
+- Updated backend docs (`README.md`) so local URLs/examples use `http://localhost:8001`.
+
+#### Handoff Notes
+- Backend runs fully local without Neon using `sqlite+aiosqlite:///./paperlab.db` until Neon URL is provided.
+- ARQ Redis remains optional because enqueue fallback runs jobs in-process when Redis is unavailable.
+
+### Session: 2026-03-09 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Backend B1 implementation completion for frontend Image Studio integration
+
+#### What This Session Did
+- Implemented durable B1 backend flow for Image Studio using DB-backed job persistence.
+- Added routerized endpoints aligned to frontend contracts: `POST /api/images/generate`, `GET /api/jobs/{job_id}`, `PATCH /api/images/diagrams/{job_id}`.
+- Added service layer + worker flow (`app/services/image_service.py`, `app/workers/image_jobs.py`, ARQ enqueue path with local fallback).
+- Added SQLAlchemy async DB layer and Alembic migration scaffolding for `image_jobs`.
+- Removed temporary in-memory image job bridge from `app/main.py` and wired routers.
+
+#### Validation
+- Python compile validation succeeded for all new/modified backend B1 files.
+- VS Code diagnostics reported no backend app errors on changed modules.
+
+#### Handoff Notes
+- Frontend polling and generation hooks are now backed by durable backend state instead of in-memory dict state.
+- Atlas/OpenRouter keys are expected via environment variables only; no keys are hardcoded.
+
+### Session: 2026-03-09 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `PLANNING-HANDOFF`
+**Scope**: B1 execution checklist authoring with strict frontend contract alignment
+
+#### What This Session Did
+- Created a strict, file-by-file B1 backend execution checklist for end-to-end Image Studio testing.
+- Locked checklist contracts to current frontend API usage (`POST /api/images/generate`, `GET /api/jobs/{job_id}`, Tier B save patch path).
+- Mirrored the checklist into both codebases for cross-repo handoff consistency.
+- Corrected backend planning mismatch where polling route had drifted from frontend contract.
+
+#### Files Added/Updated
+- Added `backend/paperlab-backend/.agent/b1_execution_checklist.md`.
+- Added `frontend/AI-research-agent/.agent/b1_execution_checklist.md`.
+- Updated `backend/paperlab-backend/.agent/implementation_plan.md` to use `GET /api/jobs/{job_id}` for B1.
+
+#### Handoff Notes
+- B1 implementation should now follow the new checklist in order, without changing current frontend request/response shapes.
+- Existing session logs are preserved below this entry by prepend-only policy.
+
+### Session: 2026-03-08 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Cross-repo audit and F1 remediation alignment (frontend + backend coordination)
+
+#### What This Session Did
+- Performed a full audit of both codebases and validated F1 (Image Generation) integration quality.
+- Identified frontend/backend contract gaps and resolved them end-to-end.
+- Implemented frontend typing and lint-quality fixes in F1 paths.
+- Implemented backend compatibility endpoints and corrected job ID propagation in pipeline orchestration.
+
+#### Key Implementations (Cross-Repo)
+- Frontend updates included strict contract typing in `lib/api/types.ts`, safer request/error handling in `lib/api/client.ts` and `lib/api/errors.ts`, and typed hook/component flow in `lib/hooks/*` and `app/(workspace)/image-gen/_components/*`.
+- Backend updates included `POST /api/images/generate` and `GET /api/jobs/{job_id}` plus optional external `job_id` support in orchestrator run path to keep frontend polling and backend execution IDs consistent.
+
+#### Validation Performed
+- Targeted frontend ESLint checks for touched F1 files completed with no errors (one non-blocking `<img>` optimization warning).
+- Backend syntax verification passed via Python compile check for modified files.
+
+#### Handoff Notes
+- This session is intentionally added above previous sessions so historical context remains intact for subsequent agents.
+- Current backend image job handling remains a compatibility bridge (in-memory simulation) pending durable ARQ + Neon persistence implementation.
+
+# Agent State Tracking
+
+**Identity**: GitHub Copilot
+**Model**: GPT-5.3-Codex
+**Last Updated**: 2026-03-08
+
+## Current Action State: `POST-EXECUTION`
+**Target Phase**: F1 backend compatibility bridge complete.
+**Codebase**: `backend/paperlab-backend`
+
+### Notes
+Implemented compatibility and correctness fixes required by frontend F1:
+- Added `POST /api/images/generate` for image-gen job start (temporary in-memory worker implementation).
+- Added `GET /api/jobs/{job_id}` for F1 polling contract.
+- Fixed pipeline ID mismatch by passing route-level `job_id` into orchestrator run path.
+- Updated orchestrator signature to accept optional external job ID and preserve current behavior for other call sites.
+
+Validation:
+- `py -3 -m py_compile app/main.py app/pipeline.py` passes.

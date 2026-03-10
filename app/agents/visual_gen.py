@@ -4,9 +4,8 @@ Visual Generator Agent
 Stage 3b: Generates high-fidelity schematic images for research papers.
 
 Priority:
-  1. OpenRouter → AI-generated SVG (Claude Sonnet 4) → rendered to PNG
-  2. Nano Banana API (external image gen)
-  3. Pillow placeholder (local fallback)
+    1. OpenRouter → AI-generated SVG (configured model) → rendered to PNG
+    2. Pillow placeholder (local fallback)
 
 The SVG renderer is a custom Pillow-based parser that supports
 the constrained set of SVG elements our AI is instructed to use.
@@ -18,7 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.models.schemas import DiagramPlan, GeneratedDiagram
-from app.config import NANO_BANANA_API_KEY, OPENROUTER_API_KEY, OUTPUT_DIR
+from app.config import OPENROUTER_API_KEY, OUTPUT_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -415,7 +414,7 @@ async def _generate_with_openrouter(plan: DiagramPlan, output_path: Path) -> boo
 async def generate_visual_with_api(plan: DiagramPlan, output_path: Path) -> bool:
     """
     Generate a visual using the best available method.
-    Priority: OpenRouter SVG → Nano Banana → Pillow placeholder.
+    Priority: OpenRouter SVG → Pillow placeholder.
     """
     # 1. OpenRouter: AI-generated SVG → PNG
     if OPENROUTER_API_KEY:
@@ -423,50 +422,8 @@ async def generate_visual_with_api(plan: DiagramPlan, output_path: Path) -> bool
         if success:
             return True
 
-    # 2. Nano Banana: external image gen API
-    if NANO_BANANA_API_KEY:
-        try:
-            return await _generate_with_nano_banana(plan, output_path)
-        except Exception as e:
-            logger.warning(f"Nano Banana generation failed: {e}")
-
-    # 3. Fallback: Pillow placeholder
+    # 2. Fallback: Pillow placeholder
     return _generate_placeholder(plan, output_path)
-
-
-async def _generate_with_nano_banana(plan: DiagramPlan, output_path: Path) -> bool:
-    """Use Nano Banana API for image generation."""
-    import httpx
-
-    prompt = (
-        f"Professional academic research diagram: {plan.title}. "
-        f"Type: {plan.diagram_type.value}. "
-        f"Components: {', '.join(e.label for e in plan.entities[:8])}. "
-        f"Style: clean, minimal, professional, white background, "
-        f"technical schematic, labeled components, arrows showing data flow."
-    )
-
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        response = await client.post(
-            "https://api.nanobanana.com/v1/generate",
-            headers={"Authorization": f"Bearer {NANO_BANANA_API_KEY}"},
-            json={
-                "prompt": prompt,
-                "width": 1024,
-                "height": 768,
-                "style": "technical",
-            },
-        )
-        if response.status_code == 200:
-            data = response.json()
-            import base64
-            img_bytes = base64.b64decode(data.get("image", ""))
-            output_path.write_bytes(img_bytes)
-            logger.info(f"  ✓ Visual generated: {output_path}")
-            return True
-        else:
-            logger.warning(f"  API returned {response.status_code}")
-            return False
 
 
 def _generate_placeholder(plan: DiagramPlan, output_path: Path) -> bool:

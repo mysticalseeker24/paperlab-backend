@@ -4,7 +4,7 @@ Ingestion Agent
 Stage 1: Reads the paper (PDF or raw text) and produces a structured
 PaperAnalysis object containing metadata, sections, thesis, and methodology.
 
-AI Backend: Groq (LLaMA 3.3) primary, Gemini fallback, local heuristic last resort.
+AI Backend: OpenRouter primary, local heuristic fallback.
 """
 
 import re
@@ -17,15 +17,12 @@ from app.models.schemas import (
     PaperMetadata,
     PaperSection,
 )
-from app.config import GEMINI_API_KEY, GEMINI_MODEL, GROK_API_KEY, GROK_MODEL, GROK_BASE_URL, OPENROUTER_API_KEY
+from app.config import OPENROUTER_API_KEY
 from app.utils.pdf_reader import extract_text_from_pdf
 
 logger = logging.getLogger(__name__)
 
 
-# ──────────────────────────────────────────────────────
-#  GEMINI-POWERED ANALYSIS
-# ──────────────────────────────────────────────────────
 ANALYSIS_PROMPT = """You are an expert academic paper analyst. Analyze the following research paper text and return a JSON object with this exact structure:
 
 {{
@@ -62,31 +59,6 @@ PAPER TEXT:
 Return ONLY valid JSON, no markdown fences."""
 
 
-async def analyze_with_gemini(text: str) -> PaperAnalysis:
-    """Use Google Gemini to analyze the paper."""
-    from app.utils.gemini_client import gemini_generate
-
-    prompt = ANALYSIS_PROMPT.format(paper_text=text[:80000])  # token limit safety
-    response_text = await gemini_generate(prompt)
-    # Remove markdown code fences if present
-    if response_text.startswith("```"):
-        response_text = re.sub(r"```(?:json)?\s*", "", response_text)
-        response_text = response_text.rstrip("`").strip()
-
-    data = json.loads(response_text)
-
-    meta = PaperMetadata(**data.get("metadata", {}))
-    sections = [PaperSection(**s) for s in data.get("sections", [])]
-
-    return PaperAnalysis(
-        metadata=meta,
-        sections=sections,
-        raw_text=text,
-        thesis_statement=data.get("thesis_statement", ""),
-        methodology_summary=data.get("methodology_summary", ""),
-    )
-
-
 # ──────────────────────────────────────────────────────
 #  OPENROUTER-POWERED ANALYSIS
 # ──────────────────────────────────────────────────────
@@ -101,48 +73,6 @@ async def analyze_with_openrouter(text: str) -> PaperAnalysis:
         temperature=0.2,
         max_tokens=16384,
     )
-    if response_text.startswith("```"):
-        response_text = re.sub(r"```(?:json)?\s*", "", response_text)
-        response_text = response_text.rstrip("`").strip()
-
-    data = json.loads(response_text)
-
-    meta = PaperMetadata(**data.get("metadata", {}))
-    sections = [PaperSection(**s) for s in data.get("sections", [])]
-
-    return PaperAnalysis(
-        metadata=meta,
-        sections=sections,
-        raw_text=text,
-        thesis_statement=data.get("thesis_statement", ""),
-        methodology_summary=data.get("methodology_summary", ""),
-    )
-
-
-# ──────────────────────────────────────────────────────
-#  GROQ-POWERED ANALYSIS
-# ──────────────────────────────────────────────────────
-async def analyze_with_groq(text: str) -> PaperAnalysis:
-    """Use Groq (LLaMA 3.3) to analyze the paper."""
-    import openai
-
-    client = openai.OpenAI(
-        api_key=GROK_API_KEY,
-        base_url=GROK_BASE_URL,
-    )
-
-    prompt = ANALYSIS_PROMPT.format(paper_text=text[:30000])  # Groq context limit
-
-    response = client.chat.completions.create(
-        model=GROK_MODEL,
-        messages=[
-            {"role": "system", "content": "You are an expert academic paper analyst. Return only valid JSON."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.2,
-    )
-
-    response_text = response.choices[0].message.content.strip()
     if response_text.startswith("```"):
         response_text = re.sub(r"```(?:json)?\s*", "", response_text)
         response_text = response_text.rstrip("`").strip()
@@ -329,27 +259,13 @@ async def ingest_paper(
 
     logger.info(f"Extracted {len(text)} characters of text")
 
-    # Step 2: Analyze with AI (OpenRouter → Groq → Gemini → local)
+    # Step 2: Analyze with AI (OpenRouter → local)
     if OPENROUTER_API_KEY:
         logger.info("Using OpenRouter (primary) for paper analysis...")
         try:
             return await analyze_with_openrouter(text)
         except Exception as e:
             logger.warning(f"OpenRouter analysis failed: {e}")
-
-    if GROK_API_KEY:
-        logger.info("Using Groq for paper analysis (fallback)...")
-        try:
-            return await analyze_with_groq(text)
-        except Exception as e:
-            logger.warning(f"Groq analysis failed: {e}")
-
-    if GEMINI_API_KEY:
-        logger.info("Using Gemini for paper analysis (fallback)...")
-        try:
-            return await analyze_with_gemini(text)
-        except Exception as e:
-            logger.warning(f"Gemini analysis failed: {e}")
 
     logger.info("Using local heuristic analysis...")
     return analyze_locally(text)

@@ -1,19 +1,16 @@
 """
 FastAPI Main Application
 ========================
-The web server that exposes the Paper-to-Project pipeline via REST API
-and serves the frontend UI.
+The standalone backend API server for the Paper-to-Project pipeline.
 
 Endpoints:
-  POST /api/process          — Start pipeline (upload PDF or paste text)
-  GET  /api/status/{job_id}  — Check job progress
-  GET  /download/{filename}  — Download generated ZIP
-  GET  /                     — Frontend UI
-  WS   /ws/{job_id}          — WebSocket for live progress
+    POST /api/process          — Start pipeline (upload PDF or paste text)
+    GET  /api/status/{job_id}  — Check job progress
+    GET  /download/{filename}  — Download generated ZIP
+    GET  /                     — API info and quick links
+    WS   /ws/{job_id}          — WebSocket for live progress
 """
 
-import os
-import shutil
 import uuid
 import logging
 import asyncio
@@ -21,18 +18,23 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, WebSocket
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import (
     API_HOST, API_PORT, CORS_ORIGINS, OUTPUT_DIR,
-    GEMINI_API_KEY, GROK_API_KEY, OPENROUTER_API_KEY,
+    OPENROUTER_API_KEY, ATLAS_API_KEY,
+    AUTO_CREATE_IMAGE_JOBS_TABLE,
 )
 from app.models.schemas import (
-    PipelineRequest, PipelineResult, PipelineStatus,
+    PipelineRequest, PipelineStatus,
     LatexTemplate, ProgressUpdate,
 )
+from app.api.routers.images import router as images_router
+from app.api.routers.jobs import router as jobs_router
+from app.db.base import Base
+from app.db.models import ImageJob  # noqa: F401 - ensure metadata registration
+from app.db.session import engine
 from app.pipeline import orchestrator
 
 # ──────────────────────────────────────────────────────
@@ -63,11 +65,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Serve static files
-FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
-if FRONTEND_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR / "static")), name="static")
-
 # Active WebSocket connections per job
 ws_connections: dict[str, list[WebSocket]] = {}
 
@@ -86,17 +83,23 @@ async def broadcast_progress(update: ProgressUpdate):
 
 orchestrator.set_progress_callback(broadcast_progress)
 
+app.include_router(images_router)
+app.include_router(jobs_router)
+
 
 # ──────────────────────────────────────────────────────
 #  ROUTES
 # ──────────────────────────────────────────────────────
-@app.get("/", response_class=HTMLResponse)
-async def serve_frontend():
-    """Serve the main frontend page."""
-    index_path = FRONTEND_DIR / "index.html"
-    if index_path.exists():
-        return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
-    return HTMLResponse(content="<h1>Paper-to-Project Pipeline</h1><p>Frontend not found.</p>")
+@app.get("/")
+async def root_info():
+    """Root endpoint for standalone backend usage."""
+    return {
+        "name": "Paper-to-Project Pipeline API",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+        "openapi": "/openapi.json",
+    }
 
 
 @app.get("/api/health")
@@ -106,8 +109,8 @@ async def health_check():
         "status": "healthy",
         "version": "1.0.0",
         "apis": {
-            "gemini": bool(GEMINI_API_KEY),
-            "grok": bool(GROK_API_KEY),
+            "openrouter": bool(OPENROUTER_API_KEY),
+            "atlas": bool(ATLAS_API_KEY),
         },
     }
 
@@ -154,7 +157,7 @@ async def process_paper(
 
     # Run pipeline in background
     async def run_pipeline():
-        await orchestrator.run(request)
+        await orchestrator.run(request, job_id=job_id)
 
     asyncio.create_task(run_pipeline())
 
@@ -299,12 +302,16 @@ async def process_sync(
 # ──────────────────────────────────────────────────────
 @app.on_event("startup")
 async def startup():
+    if AUTO_CREATE_IMAGE_JOBS_TABLE:
+        # Dev bootstrap: keeps local testing easy before full Alembic workflow is applied.
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
     logger.info("=" * 60)
     logger.info("  Paper-to-Project Pipeline v1.0")
     logger.info("=" * 60)
-    logger.info(f"  Gemini API:     {'✓ configured' if GEMINI_API_KEY else '✗ not set'}")
-    logger.info(f"  Grok API:       {'✓ configured' if GROK_API_KEY else '✗ not set'}")
     logger.info(f"  OpenRouter API: {'✓ configured' if OPENROUTER_API_KEY else '✗ not set'}")
+    logger.info(f"  Atlas API:      {'✓ configured' if ATLAS_API_KEY else '✗ not set'}")
     logger.info(f"  Output dir: {OUTPUT_DIR}")
     logger.info(f"  Server:     http://{API_HOST}:{API_PORT}")
     logger.info("=" * 60)

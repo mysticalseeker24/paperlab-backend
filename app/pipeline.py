@@ -82,7 +82,7 @@ class PipelineOrchestrator:
 
         logger.info(f"[{job_id[:8]}] {pct}% | {stage} | {message}")
 
-    async def run(self, request: PipelineRequest) -> PipelineResult:
+    async def run(self, request: PipelineRequest, job_id: Optional[str] = None) -> PipelineResult:
         """
         Execute the full pipeline.
 
@@ -92,7 +92,8 @@ class PipelineOrchestrator:
         Returns:
             PipelineResult with all generated artifacts
         """
-        job_id = str(uuid.uuid4())
+        if not job_id:
+            job_id = str(uuid.uuid4())
         result = PipelineResult(status=PipelineStatus.QUEUED)
         self.jobs[job_id] = result
 

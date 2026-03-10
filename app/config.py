@@ -20,29 +20,28 @@ OUTPUT_DIR.mkdir(exist_ok=True)
 # ──────────────────────────────────────────────────────
 #  AI API KEYS
 # ──────────────────────────────────────────────────────
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GROK_API_KEY = os.getenv("GROK_API_KEY", "")          # Groq API
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")  # OpenRouter API
-NANO_BANANA_API_KEY = os.getenv("NANO_BANANA_API_KEY", "")  # Image gen
+ATLAS_API_KEY = os.getenv("ATLAS_API_KEY", "")
 
 # ──────────────────────────────────────────────────────
 #  MODEL CONFIGURATION
 # ──────────────────────────────────────────────────────
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
-GEMINI_VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-2.0-flash")
-GROK_MODEL = os.getenv("GROK_MODEL", "llama-3.3-70b-versatile")  # Groq model
-GROK_BASE_URL = os.getenv("GROK_BASE_URL", "https://api.groq.com/openai/v1")
-OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-sonnet-4")
-OPENROUTER_VISUAL_MODEL = os.getenv("OPENROUTER_VISUAL_MODEL", "anthropic/claude-sonnet-4")
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "google/gemini-3-flash-preview")
+OPENROUTER_VISUAL_MODEL = os.getenv("OPENROUTER_VISUAL_MODEL", "minimax/minimax-m2.5")
 OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+ATLAS_BASE_URL = os.getenv("ATLAS_BASE_URL", "https://api.atlascloud.ai/api/v1")
+ATLAS_IMAGE_MODEL = os.getenv("ATLAS_IMAGE_MODEL", "bytedance/seedream-v5.0-lite/sequential")
+ATLAS_IMAGE_EDIT_MODEL = os.getenv("ATLAS_IMAGE_EDIT_MODEL", "bytedance/seedream-v5.0-lite/edit-sequential")
+ATLAS_IMAGE_SIZE = os.getenv("ATLAS_IMAGE_SIZE", "2048*2048")
+ATLAS_MAX_IMAGES = int(os.getenv("ATLAS_MAX_IMAGES", "1"))
+ATLAS_OUTPUT_FORMAT = os.getenv("ATLAS_OUTPUT_FORMAT", "jpeg")
+ATLAS_PROMPT_OPTIMIZE_MODE = os.getenv("ATLAS_PROMPT_OPTIMIZE_MODE", "").strip()
 
 # ──────────────────────────────────────────────────────
 #  PIPELINE SETTINGS
 # ──────────────────────────────────────────────────────
-MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "50"))
 MAX_DIAGRAMS = int(os.getenv("MAX_DIAGRAMS", "15"))
 LATEX_TEMPLATE = os.getenv("LATEX_TEMPLATE", "ieee")   # "ieee" or "acm"
-IMAGE_FORMAT = os.getenv("IMAGE_FORMAT", "png")        # "png" or "pdf"
 IMAGE_DPI = int(os.getenv("IMAGE_DPI", "300"))
 
 # ──────────────────────────────────────────────────────
@@ -77,5 +76,16 @@ DIAGRAM_STYLE = {
 #  FASTAPI
 # ──────────────────────────────────────────────────────
 API_HOST = os.getenv("API_HOST", "0.0.0.0")
-API_PORT = int(os.getenv("API_PORT", "8000"))
+API_PORT = int(os.getenv("API_PORT", "8001"))
 CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
+
+# ──────────────────────────────────────────────────────
+#  DATABASE / WORKER
+# ──────────────────────────────────────────────────────
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./paperlab.db")
+AUTO_CREATE_IMAGE_JOBS_TABLE = os.getenv("AUTO_CREATE_IMAGE_JOBS_TABLE", "true").lower() == "true"
+
+ARQ_REDIS_HOST = os.getenv("ARQ_REDIS_HOST", "127.0.0.1")
+ARQ_REDIS_PORT = int(os.getenv("ARQ_REDIS_PORT", "6379"))
+ARQ_REDIS_DATABASE = int(os.getenv("ARQ_REDIS_DATABASE", "0"))
+ARQ_REDIS_PASSWORD = os.getenv("ARQ_REDIS_PASSWORD", "")

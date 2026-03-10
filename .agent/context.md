@@ -1,0 +1,72 @@
+# PaperLab Universal Context
+**Project**: PaperLab - The AI-Native Research OS
+**Role**: Provides the unified UI and API for the Research Playground, Knowledge OS, Collaborative Writing Hub, and Two-Tier Image Generator.
+**Target Audience**: Academic researchers, PhDs, and University Students.
+
+## 🚨 CRITICAL SYNC CONVENTION 🚨
+**WARNING**: This `context.md` file exists in both the frontend (`frontend/AI-research-agent/.agent/context.md`) and backend (`backend/paperlab-backend/.agent/context.md`) codebases. 
+**RULE**: Both of these files MUST have the EXACT SAME content, context, and workings. If any developer or AI agent updates the context or conventions in one repository, they MUST identically update the `context.md` in the other repository. This ensures that context remains permanently synced across the entire stack, preventing AI hallucinations and desynchronization.
+
+**🚨 AGENT STATE TRACKING COMPULSION 🚨**
+Every AI Agent operating in this repository MUST maintain the `.agent/agent.md` file. Before making any significant code change, and immediately after completing a phase or change, the agent MUST update `.agent/agent.md` detailing its identity, the underlying model, current timestamp, and a granular explanation of the exact changes being made or just completed. Other agents may work on this simultaneously, so this must be done absolutely at all points.
+Additionally, `.agent/agent.md` must follow a prepend-only session log policy: every new agent session is added at the top (newest first), and previous session entries must remain intact for continuity and handoff.
+
+## Current Implementation Status
+- **B1 Image Generation Vertical Slice**: Completed on 2026-03-09.
+- **Image Studio UX Controls**: Zoom in, zoom out, reset, and fit-to-diagram controls are implemented for generated Tier A renders and Tier B editable canvas flows.
+- **AtlasCloud Runtime Reliability**: Atlas base URL normalization and resilient prediction/result polling are active in backend image generation (`/model/prediction/{id}` with `/model/result/{id}` fallback).
+- **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
+- **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
+- **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.
+- **Frontend-aligned API Contract Active**:
+   - `POST /api/images/generate`
+   - `GET /api/jobs/{job_id}`
+   - `PATCH /api/images/diagrams/{job_id}`
+- **Backend Delivery Shape**:
+   - Routerized image/job endpoints under `app/api/routers/`
+   - DB-backed durable image job state (`image_jobs`) with async SQLAlchemy
+   - Service-layer job lifecycle in `app/services/image_service.py`
+   - Worker execution path via ARQ with local async fallback
+   - Alembic scaffolding and initial migration for `image_jobs`
+   - Active provider surface now standardized to OpenRouter + AtlasCloud (legacy Groq/Gemini-key/Nano-Banana paths removed)
+   - Tier A Atlas generation uses normalized API host handling and async polling safeguards for unstable provider responses
+
+---
+
+## 1. Frontend Context & Architecture
+- **Framework**: Next.js (React)
+- **Styling**: Tailwind CSS
+- **Code Editor**: Monaco Editor (optimized for LaTeX syntax).
+- **Communication**: REST APIs for stateless calls; WebSockets/SSE for real-time collaboration and AI text streaming.
+
+### Frontend Coding Conventions
+1. **Component Modularity**: Keep components highly cohesive and small. Use `components/ui` for presentation and `components/features` for domain logic.
+2. **TypeScript Enforcement**: Strict typing is absolute. All React components, props, hooks, and APIs must have defined interfaces.
+3. **Styling Aesthetics**: Utilize vanilla Tailwind utility classes. The design language is **neobrutalist** with a **mixed light/dark** theme system.
+4. **State Management**: Rely on React hooks. Use Zustand if global state is necessary.
+5. **Dependency Discipline**: Do not add bulky npm packages without confirming if the feature can be built natively.
+6. **SVG Operations**: Tier B Interactive SVGs must bind `onClick` and `onDrag` DOM events to mutate the underlying React JSON state, syncing back to the backend.
+
+---
+
+## 2. Backend Context & Architecture
+- **Framework**: FastAPI (Async-first)
+- **Database**: Neon DB (Serverless PostgreSQL)
+- **Vector Engine**: `pgvector` inside Neon DB (Unified Relational & Semantic memory)
+- **ORM**: SQLAlchemy 2.0 (configured with `NullPool` to utilize Neon's PgBouncer)
+- **Task Queue**: ARQ + Temporal (staged execution model)
+- **Asset Storage**: Neon DB Native storage for MVP (`BYTEA`/Large Objects for binaries, `TEXT`/`JSONB` for structured artifacts)
+- **LLM Orchestration**: OpenRouter (`google/gemini-3-flash-preview` + `minimax/minimax-m2.5`) and AtlasCloud (`bytedance/seedream-v5.0-lite/{sequential|edit-sequential}`).
+
+### Backend Coding Conventions
+1. **Strict Async Execution**: All database queries, external API requests, and file I/O operations MUST be asynchronous. Do not block the FastAPI event loop. Ensure SQLAlchemy is using `AsyncSession`.
+2. **Type Safety & Validation**: Pydantic models are mandatory.
+3. **Layered MVC Routing**: 
+   - `/api/routers/`: HTTP routes only. No DB logic.
+   - `/services/`: Business logic and CRUD operations.
+   - `/agents/`: LLM prompt generation and API routing.
+   - `/models/`: SQLAlchemy tables.
+   - `/workers/`: Background worker functions (ARQ workers now, Temporal workflows in staged rollout).
+4. **Neon Serverless Best Practices**: Connections must be returned quickly. Always ensure DB URL uses `-pooler` for connection pooling.
+5. **Database Modification**: All schema modifications MUST occur through Alembic migration scripts. Never mutate the database manually.
+6. **Background Tasks**: Offload heavy AI tasks to the Async Task Queue and return a `job_id` to the frontend instantly.

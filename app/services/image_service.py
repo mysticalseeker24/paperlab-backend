@@ -1,0 +1,307 @@
+import asyncio
+import base64
+import logging
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import (
+    ATLAS_API_KEY,
+    ATLAS_BASE_URL,
+    ATLAS_IMAGE_EDIT_MODEL,
+    ATLAS_IMAGE_MODEL,
+    ATLAS_IMAGE_SIZE,
+    ATLAS_MAX_IMAGES,
+    ATLAS_OUTPUT_FORMAT,
+    ATLAS_PROMPT_OPTIMIZE_MODE,
+)
+from app.db.models import ImageJob
+
+logger = logging.getLogger(__name__)
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _placeholder_tier_a_data_url(prompt: str) -> str:
+    safe_prompt = (prompt or "Generated artifact")[:72]
+    svg = f"""
+<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='700'>
+  <rect width='100%' height='100%' fill='#f3f4f6'/>
+  <rect x='60' y='60' width='1080' height='580' fill='#ffffff' stroke='#111111' stroke-width='6'/>
+  <text x='100' y='170' font-size='46' font-family='Arial, sans-serif' font-weight='700' fill='#111111'>PaperLab Tier A Preview</text>
+  <text x='100' y='245' font-size='28' font-family='Arial, sans-serif' fill='#222222'>{safe_prompt}</text>
+  <text x='100' y='610' font-size='22' font-family='Arial, sans-serif' fill='#555555'>AtlasCloud fallback preview (configure Atlas credentials for production images).</text>
+</svg>
+""".strip()
+    encoded = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    return f"data:image/svg+xml;base64,{encoded}"
+
+
+def _normalize_atlas_base_url(raw_url: str) -> str:
+    """Normalize Atlas base URL to API host and without trailing slash."""
+    cleaned = (raw_url or "https://api.atlascloud.ai/api/v1").strip().rstrip("/")
+    parsed = urlparse(cleaned)
+    if parsed.netloc == "www.atlascloud.ai":
+        return "https://api.atlascloud.ai/api/v1"
+    return cleaned
+
+
+def _extract_prediction_id(payload: dict[str, Any]) -> str | None:
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    candidates = [
+        data.get("id"),
+        data.get("request_id"),
+        data.get("prediction_id"),
+        payload.get("id"),
+        payload.get("request_id"),
+        payload.get("prediction_id"),
+    ]
+    for candidate in candidates:
+        if candidate:
+            return str(candidate)
+    return None
+
+
+def _extract_output_url(payload: dict[str, Any]) -> str | None:
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    outputs = data.get("outputs") if isinstance(data.get("outputs"), list) else payload.get("outputs")
+    if isinstance(outputs, list) and outputs:
+        return str(outputs[0])
+
+    urls = data.get("urls") if isinstance(data.get("urls"), dict) else payload.get("urls")
+    if isinstance(urls, dict):
+        for key in ("image", "output", "url"):
+            if urls.get(key):
+                return str(urls[key])
+
+    for key in ("image_url", "output_url", "url"):
+        if data.get(key):
+            return str(data[key])
+        if payload.get(key):
+            return str(payload[key])
+    return None
+
+
+async def create_job(session: AsyncSession, *, job_id: str, prompt: str, tier: str, context: str | None) -> ImageJob:
+    job = ImageJob(
+        id=job_id,
+        status="pending",
+        progress=0,
+        tier=tier,
+        prompt=prompt,
+        context=context,
+    )
+    session.add(job)
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def get_job(session: AsyncSession, job_id: str) -> ImageJob | None:
+    result = await session.execute(select(ImageJob).where(ImageJob.id == job_id))
+    return result.scalar_one_or_none()
+
+
+async def set_job_processing(session: AsyncSession, job_id: str, progress: int = 10) -> ImageJob | None:
+    job = await get_job(session, job_id)
+    if not job:
+        return None
+    job.status = "processing"
+    job.progress = progress
+    job.started_at = job.started_at or _now()
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def update_job_progress(session: AsyncSession, job_id: str, progress: int) -> ImageJob | None:
+    job = await get_job(session, job_id)
+    if not job:
+        return None
+    job.progress = max(0, min(progress, 100))
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def complete_job(session: AsyncSession, job_id: str, result_payload: dict[str, Any]) -> ImageJob | None:
+    job = await get_job(session, job_id)
+    if not job:
+        return None
+    job.status = "completed"
+    job.progress = 100
+    job.result_payload = result_payload
+    job.error_message = None
+    job.finished_at = _now()
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def fail_job(session: AsyncSession, job_id: str, error_message: str) -> ImageJob | None:
+    job = await get_job(session, job_id)
+    if not job:
+        return None
+    job.status = "failed"
+    job.error_message = error_message[:2000]
+    job.finished_at = _now()
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def patch_tier_b_graph(session: AsyncSession, job_id: str, nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> ImageJob | None:
+    job = await get_job(session, job_id)
+    if not job:
+        return None
+
+    current = job.result_payload or {}
+    merged = {
+        **current,
+        "type": "tier_b",
+        "job_id": job_id,
+        "nodes": nodes,
+        "edges": edges,
+    }
+    job.result_payload = merged
+    await session.commit()
+    await session.refresh(job)
+    return job
+
+
+async def _atlas_generate_image_url(prompt: str, reference_image: str | None = None) -> str | None:
+    if not ATLAS_API_KEY:
+        return None
+
+    base_url = _normalize_atlas_base_url(ATLAS_BASE_URL)
+    model_id = ATLAS_IMAGE_EDIT_MODEL if reference_image else ATLAS_IMAGE_MODEL
+
+    # Atlas model APIs are async. Generate request then poll prediction/result until complete.
+    payload = {
+        "model": model_id,
+        "prompt": prompt,
+        "size": ATLAS_IMAGE_SIZE,
+        "max_images": max(1, min(15, ATLAS_MAX_IMAGES)),
+        "output_format": ATLAS_OUTPUT_FORMAT,
+        "enable_base64_output": False,
+    }
+
+    if ATLAS_PROMPT_OPTIMIZE_MODE:
+        payload["optimize_prompt_options"] = {"mode": ATLAS_PROMPT_OPTIMIZE_MODE}
+
+    if reference_image:
+        payload["images"] = [reference_image]
+
+    headers = {
+        "Authorization": f"Bearer {ATLAS_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    async with httpx.AsyncClient(timeout=45) as client:
+        # 1. Start Image Generation
+        resp = await client.post(f"{base_url}/model/generateImage", headers=headers, json=payload)
+        if resp.status_code != 200:
+            logger.error(f"Atlas API Error starting job: {resp.status_code} {resp.text}")
+        resp.raise_for_status()
+
+        body = resp.json()
+        prediction_id = _extract_prediction_id(body)
+
+        if not prediction_id:
+            logger.error(f"No prediction ID returned from Atlas API: {body}")
+            return None
+
+        # 2. Poll for status. Seedream docs use /model/prediction/{id}; keep /result as fallback.
+        poll_urls = [
+            f"{base_url}/model/prediction/{prediction_id}",
+            f"{base_url}/model/result/{prediction_id}",
+        ]
+
+        for _ in range(60): # 120 second timeout
+            await asyncio.sleep(2)
+
+            poll_result: dict[str, Any] | None = None
+            for poll_url in poll_urls:
+                poll_resp = await client.get(poll_url, headers={"Authorization": f"Bearer {ATLAS_API_KEY}"})
+                if poll_resp.status_code == 404:
+                    continue
+                if poll_resp.status_code >= 400:
+                    logger.warning("Atlas polling non-2xx from %s: %s", poll_url, poll_resp.status_code)
+                    continue
+                poll_result = poll_resp.json()
+                break
+
+            if not poll_result:
+                continue
+
+            data = poll_result.get("data") if isinstance(poll_result.get("data"), dict) else {}
+            raw_status = data.get("status") or poll_result.get("status") or ""
+            status = str(raw_status).lower()
+
+            if status in ["completed", "succeeded", "success", "done"]:
+                output_url = _extract_output_url(poll_result)
+                if output_url:
+                    return output_url
+                logger.error("Atlas job succeeded but no output URL: %s", poll_result)
+                return None
+
+            if status in ["failed", "error"]:
+                error_msg = data.get("error") or poll_result.get("error") or "Atlas generation failed"
+                logger.error(f"Atlas API failed generation: {error_msg}")
+                return None
+            # else: queued/created/processing/pending; continue polling
+
+    return None
+
+
+async def generate_tier_a_result(prompt: str, reference_image: str | None = None) -> dict[str, Any]:
+    try:
+        atlas_url = await _atlas_generate_image_url(prompt, reference_image=reference_image)
+        if atlas_url:
+            return {
+                "type": "tier_a",
+                "image_url": atlas_url,
+            }
+    except Exception as exc:
+        logger.warning("Atlas image generation failed, falling back to placeholder: %s", exc)
+
+    return {
+        "type": "tier_a",
+        "image_url": _placeholder_tier_a_data_url(prompt),
+    }
+
+
+async def generate_tier_b_result(prompt: str, job_id: str) -> dict[str, Any]:
+    # Deterministic fallback graph for frontend editing/persistence tests.
+    # Prompt is intentionally retained for future LLM graph generation refinement.
+    _ = prompt
+    await asyncio.sleep(0.05)
+    return {
+        "type": "tier_b",
+        "job_id": job_id,
+        "nodes": [
+            {"id": "n1", "type": "input", "x": 120, "y": 120, "width": 220, "height": 90, "text": "Input Data", "color": "#ffffff"},
+            {"id": "n2", "type": "process", "x": 430, "y": 120, "width": 260, "height": 90, "text": "Model / Process", "color": "#d9f99d"},
+            {"id": "n3", "type": "output", "x": 760, "y": 120, "width": 220, "height": 90, "text": "Output", "color": "#bfdbfe"},
+        ],
+        "edges": [
+            {"id": "e1", "from": "n1", "to": "n2", "label": "flow"},
+            {"id": "e2", "from": "n2", "to": "n3", "label": "result"},
+        ],
+    }
+
+
+def job_to_response(job: ImageJob) -> dict[str, Any]:
+    return {
+        "job_id": job.id,
+        "status": job.status,
+        "progress": job.progress,
+        "result": job.result_payload,
+        "error": job.error_message,
+    }

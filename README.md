@@ -1,218 +1,127 @@
-# Paper-to-Project Pipeline
+﻿# PaperLab Backend (paperlab-backend)
 
-> Transform research papers into professional, diagram-rich LaTeX projects — automatically.
+Backend API for PaperLab's paper-to-project pipeline and Image Studio job workflows.
 
-Upload a research paper (PDF) and the pipeline will:
+Repository: https://github.com/mysticalseeker24/paperlab-backend
 
-1. **Analyze** the paper — extract sections, thesis, methodology, and key findings
-2. **Plan diagrams** — identify where architecture diagrams, flowcharts, comparisons, and pipelines would strengthen the paper
-3. **Generate Draw.io diagrams** — produce editable `.drawio` XML files with professional styling
-4. **Render visuals** — convert diagrams to high-resolution PNG images
-5. **Write LaTeX** — generate a complete IEEE/ACM-formatted LaTeX project with figures, references, and proper academic structure
-6. **Build enhanced PDF** — insert generated diagrams into the original paper at contextually appropriate positions
-7. **Package everything** — deliver a ZIP containing the original paper, enhanced PDF, diagrams, and the complete LaTeX project
+## What It Does
 
----
+- Ingests research input (PDF or text) and runs staged paper analysis.
+- Produces diagram plans and generated diagram assets.
+- Writes LaTeX output suitable for IEEE/ACM style workflows.
+- Exposes durable Image Studio jobs for Tier A (Atlas image generation) and Tier B (editable graph output).
 
-## Features
+## Runtime Stack
 
-- **Multi-provider AI** — Uses OpenRouter (Claude Sonnet), Groq (LLaMA 3.3 70B), and Gemini as cascading fallbacks; works in fully offline local mode if no API keys are configured
-- **Professional diagrams** — AI-generated Draw.io diagrams with academic color palettes, proper typography, and research-grade layouts
-- **Real-time progress** — WebSocket-powered live progress updates in the browser
-- **Overleaf-ready** — Generated LaTeX projects can be directly imported into Overleaf
-- **No external rendering dependencies** — Pure Python SVG-to-PNG rendering (no Cairo/Inkscape required)
+- FastAPI + Pydantic
+- Async SQLAlchemy (SQLite local, Neon-compatible)
+- ARQ worker queue with in-process fallback when Redis is unavailable
+- OpenRouter for language/diagram reasoning
+- AtlasCloud for Tier A image generation
 
----
+## Provider Surface (Current)
 
-## Quick Start
+- OpenRouter models:
+  - `google/gemini-3-flash-preview` (text/logic)
+  - `minimax/minimax-m2.5` (visual/diagram-oriented generation)
+- Atlas models:
+  - `bytedance/seedream-v5.0-lite/sequential`
+  - `bytedance/seedream-v5.0-lite/edit-sequential`
 
-### Prerequisites
+Legacy Groq/Gemini-key/Nano-Banana provider paths have been removed from backend runtime code.
 
-- **Python 3.10+** (tested on 3.13)
-- A research paper in PDF format
+## Quick Start (Windows)
 
-### 1. Clone the repository
+1. Create and activate venv:
 
-```bash
-git clone https://github.com/SakshamSharma2005/imageforreserchpapers.git
-cd imageforreserchpapers
-```
-
-### 2. Create a virtual environment
-
-```bash
+```powershell
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
-source .venv/bin/activate
+.\.venv\Scripts\Activate.ps1
 ```
 
-### 3. Install dependencies
+2. Install dependencies:
 
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+3. Configure env:
 
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 ```
 
-Open `.env` and add your API keys (see [Configuration](#configuration) below).  
-**The pipeline works without any API keys** using local heuristic analysis, but AI-powered analysis produces significantly better results.
+4. Run API:
 
-### 5. Start the server
-
-```bash
+```powershell
 python -m app.main
 ```
 
-Open **http://localhost:8000** in your browser.
+5. Optional: run ARQ worker in another terminal:
 
-### 6. Upload a paper
-
-Use the web UI to upload a PDF. The pipeline will process it and provide a downloadable ZIP with all generated assets.
-
----
-
-## Configuration
-
-Copy `.env.example` to `.env` and configure:
-
-| Variable | Description | Required |
-|---|---|---|
-| `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai/) API key (primary AI provider) | No |
-| `GROK_API_KEY` | [Groq](https://console.groq.com/) API key (fallback provider) | No |
-| `GEMINI_API_KEY` | [Google Gemini](https://ai.google.dev/) API key (second fallback) | No |
-| `OPENROUTER_MODEL` | Model for text generation (default: `anthropic/claude-sonnet-4`) | No |
-| `OPENROUTER_VISUAL_MODEL` | Model for diagram generation (default: `anthropic/claude-sonnet-4`) | No |
-| `GROK_MODEL` | Groq model name (default: `llama-3.3-70b-versatile`) | No |
-| `MAX_PDF_PAGES` | Maximum PDF pages to process (default: `50`) | No |
-| `MAX_DIAGRAMS` | Maximum diagrams to generate (default: `15`) | No |
-| `LATEX_TEMPLATE` | LaTeX template style: `ieee` or `acm` (default: `ieee`) | No |
-| `IMAGE_DPI` | Output image DPI (default: `300`) | No |
-| `API_HOST` | Server bind address (default: `0.0.0.0`) | No |
-| `API_PORT` | Server port (default: `8000`) | No |
-
-### AI Provider Priority
-
-The pipeline tries providers in this order and falls back automatically:
-
-1. **OpenRouter** (Claude Sonnet 4) — best quality
-2. **Groq** (LLaMA 3.3 70B) — fast fallback
-3. **Gemini** (Gemini 2.0 Flash) — free-tier fallback
-4. **Local heuristics** — always works, no API key needed
-
----
-
-## Project Structure
-
-```
-imageforreserchpapers/
-├── app/
-│   ├── main.py              # FastAPI server & API endpoints
-│   ├── config.py             # Configuration & environment variables
-│   ├── pipeline.py           # Pipeline orchestrator
-│   ├── agents/
-│   │   ├── ingestion.py      # Stage 1: Paper analysis & text extraction
-│   │   ├── logic_mapper.py   # Stage 2: Diagram opportunity identification
-│   │   ├── diagram_gen.py    # Stage 3: Draw.io XML generation
-│   │   ├── visual_gen.py     # Stage 4: SVG → PNG rendering
-│   │   ├── latex_writer.py   # Stage 5: LaTeX document generation
-│   │   └── assembler.py      # Stage 6: ZIP packaging
-│   ├── models/
-│   │   └── schemas.py        # Pydantic data models
-│   └── utils/
-│       ├── gemini_client.py   # Google Gemini API client
-│       ├── openrouter_client.py # OpenRouter API client (text + visual)
-│       ├── pdf_reader.py      # PDF text extraction
-│       ├── pdf_enhancer.py    # Diagram insertion into PDF
-│       └── overleaf.py        # Overleaf integration utilities
-├── frontend/
-│   └── index.html            # Web UI (single-page app)
-├── output/                   # Generated output (git-ignored)
-├── .env.example              # Environment template
-├── requirements.txt          # Python dependencies
-├── test_pipeline.py          # End-to-end pipeline test
-└── README.md
+```powershell
+arq app.workers.worker.WorkerSettings
 ```
 
----
+Default local backend URL: `http://localhost:8001`
+
+## Environment Variables
+
+Copy `.env.example` to `.env`.
+
+### Required for provider-backed generation
+- `OPENROUTER_API_KEY`
+- `ATLAS_API_KEY`
+
+### Model and endpoint config
+- `OPENROUTER_MODEL` (default: `google/gemini-3-flash-preview`)
+- `OPENROUTER_VISUAL_MODEL` (default: `minimax/minimax-m2.5`)
+- `OPENROUTER_BASE_URL` (default: `https://openrouter.ai/api/v1`)
+- `ATLAS_BASE_URL` (default: `https://api.atlascloud.ai/api/v1`)
+- `ATLAS_IMAGE_MODEL` (default: `bytedance/seedream-v5.0-lite/sequential`)
+- `ATLAS_IMAGE_EDIT_MODEL` (default: `bytedance/seedream-v5.0-lite/edit-sequential`)
+- `ATLAS_IMAGE_SIZE` (default: `2048*2048`)
+- `ATLAS_MAX_IMAGES` (default: `10`)
+- `ATLAS_OUTPUT_FORMAT` (default: `jpeg`)
+- `ATLAS_PROMPT_OPTIMIZE_MODE` (optional)
+
+### Pipeline settings
+- `MAX_DIAGRAMS` (default: `15`)
+- `LATEX_TEMPLATE` (`ieee` or `acm`)
+- `IMAGE_DPI` (default: `300`)
+
+### Persistence/worker settings
+- `DATABASE_URL`
+- `AUTO_CREATE_IMAGE_JOBS_TABLE`
+- `ARQ_REDIS_HOST`
+- `ARQ_REDIS_PORT`
+- `ARQ_REDIS_DATABASE`
+- `ARQ_REDIS_PASSWORD`
+
+### API settings
+- `API_HOST` (default: `0.0.0.0`)
+- `API_PORT` (default: `8001`)
+- `CORS_ORIGINS`
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/process` | Upload a PDF and start the pipeline |
-| `GET` | `/api/status/{job_id}` | Check processing status |
-| `GET` | `/download/{filename}` | Download the generated ZIP |
-| `WS` | `/ws/{job_id}` | WebSocket for real-time progress |
-| `GET` | `/` | Frontend UI |
+### Core pipeline
+- `GET /` - API info
+- `GET /api/health` - health and provider-key presence
+- `POST /api/process` - async pipeline start (returns `job_id`)
+- `GET /api/status/{job_id}` - pipeline status
+- `POST /api/process-sync` - synchronous processing convenience endpoint
+- `GET /download/{filename}` - download generated files
+- `GET /api/list-outputs` - list available output artifacts
+- `WS /ws/{job_id}` - live progress updates
 
-### Example: Process a paper via cURL
+### Image Studio (B1)
+- `POST /api/images/generate` - create image generation job
+- `GET /api/jobs/{job_id}` - poll durable job status
+- `PATCH /api/images/diagrams/{job_id}` - persist Tier B graph edits
 
-```bash
-curl -X POST http://localhost:8000/api/process \
-  -F "file=@paper.pdf" \
-  -F "template=ieee" \
-  -F "generate_visuals=true"
-```
+## Notes
 
----
-
-## Running Tests
-
-Run the end-to-end pipeline test (requires a PDF in the project root):
-
-```bash
-python test_pipeline.py
-```
-
----
-
-## Output Contents
-
-Each processed paper produces a ZIP containing:
-
-| File | Description |
-|---|---|
-| `original_paper.pdf` | The uploaded research paper |
-| `enhanced_paper.pdf` | Original paper with diagrams inserted at relevant positions |
-| `diagrams/*.drawio` | Editable Draw.io diagram files |
-| `diagrams/*.png` | Rendered diagram images (300 DPI) |
-| `latex/main.tex` | Complete LaTeX document |
-| `latex/references.bib` | BibTeX references |
-| `latex/figures/*.png` | Figures for LaTeX compilation |
-| `README.md` | Project summary |
-
----
-
-## Troubleshooting
-
-| Issue | Solution |
-|---|---|
-| `ModuleNotFoundError` | Run `pip install -r requirements.txt` inside the virtual environment |
-| All AI providers return errors | Check your API keys in `.env`. The pipeline will still work using local mode. |
-| Diagrams look basic/template-like | Ensure at least one AI provider (preferably OpenRouter) has available credits |
-| Port 8000 already in use | Set `API_PORT=8080` in your `.env` file |
-| PDF extraction returns empty text | The PDF may be image-based (scanned). OCR support is not yet included. |
-
----
-
-## License
-
-MIT
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/improvement`)
-3. Commit your changes (`git commit -m "Add improvement"`)
-4. Push to the branch (`git push origin feature/improvement`)
-5. Open a Pull Request
+- If no API keys are configured, pipeline stages still execute with local heuristic fallbacks where implemented.
+- Tier A image service includes Atlas polling fallback handling and placeholder output when provider generation fails.
+- Keep backend execution inside `.venv` for consistent dependency isolation.
