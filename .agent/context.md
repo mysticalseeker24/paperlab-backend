@@ -13,8 +13,10 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
 
 ## Current Implementation Status
 - **B1 Image Generation Vertical Slice**: Completed on 2026-03-09.
+- **B0 Backend Foundation**: Completed on 2026-03-11 (Neon-ready schema baseline + pgvector extension migration).
 - **Image Studio UX Controls**: Zoom in, zoom out, reset, and fit-to-diagram controls are implemented for generated Tier A renders and Tier B editable canvas flows.
 - **AtlasCloud Runtime Reliability**: Atlas base URL normalization and resilient prediction/result polling are active in backend image generation (`/model/prediction/{id}` with `/model/result/{id}` fallback).
+- **Prompt Intelligence Upgrade**: Image generation now accepts optional paper PDF payloads and enriches generic prompts (for example, "I need images generated for this paper") using extracted paper context.
 - **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
 - **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
 - **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.
@@ -27,9 +29,11 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
    - DB-backed durable image job state (`image_jobs`) with async SQLAlchemy
    - Service-layer job lifecycle in `app/services/image_service.py`
    - Worker execution path via ARQ with local async fallback
-   - Alembic scaffolding and initial migration for `image_jobs`
+   - Alembic scaffolding with foundation migrations for users/projects/papers/jobs/image_assets/diagrams/artifacts + `image_jobs`
+   - pgvector extension enablement and embedding table baseline (`paper_embeddings`)
    - Active provider surface now standardized to OpenRouter + AtlasCloud (legacy Groq/Gemini-key/Nano-Banana paths removed)
    - Tier A Atlas generation uses normalized API host handling and async polling safeguards for unstable provider responses
+   - Image request contract supports optional `paper_pdf` attachment to ground generation intent
 
 ---
 

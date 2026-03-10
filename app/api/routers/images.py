@@ -22,10 +22,14 @@ async def generate_image(
 
     job_id = str(uuid.uuid4())
     import json
-    # Merge reference_image into context if present
+    # Merge media/context payload into durable job context JSON
     job_context = request.context
-    if request.reference_image:
-        ctx_dict = {"original_context": request.context, "reference_image": request.reference_image}
+    if request.reference_image or request.paper_pdf:
+        ctx_dict = {
+            "original_context": request.context,
+            "reference_image": request.reference_image,
+            "paper_pdf": request.paper_pdf,
+        }
         job_context = json.dumps(ctx_dict)
 
     await create_job(

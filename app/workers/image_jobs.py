@@ -2,6 +2,7 @@ import logging
 
 from app.db.session import SessionLocal
 from app.services.image_service import (
+    build_generation_prompt,
     complete_job,
     fail_job,
     generate_tier_a_result,
@@ -28,19 +29,24 @@ async def run_image_job(ctx: dict, job_id: str) -> None:
             await update_job_progress(session, job_id, 45)
 
             reference_image = None
+            paper_pdf = None
             if job.context:
                 try:
                     import json
                     ctx_dict = json.loads(job.context)
                     if isinstance(ctx_dict, dict) and "reference_image" in ctx_dict:
                         reference_image = ctx_dict["reference_image"]
+                    if isinstance(ctx_dict, dict) and "paper_pdf" in ctx_dict:
+                        paper_pdf = ctx_dict["paper_pdf"]
                 except Exception:
                     pass
 
+            enriched_prompt = await build_generation_prompt(job.prompt, paper_pdf=paper_pdf)
+
             if job.tier == "tier_b":
-                result_payload = await generate_tier_b_result(job.prompt, job_id)
+                result_payload = await generate_tier_b_result(enriched_prompt, job_id)
             else:
-                result_payload = await generate_tier_a_result(job.prompt, reference_image=reference_image)
+                result_payload = await generate_tier_a_result(enriched_prompt, reference_image=reference_image)
 
             await update_job_progress(session, job_id, 90)
             await complete_job(session, job_id, result_payload)

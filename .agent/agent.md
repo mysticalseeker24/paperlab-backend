@@ -2,6 +2,21 @@
 
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: Image Studio PDF-aware prompting upgrade and cross-repo `.agent` synchronization.
+
+#### What This Session Did
+- Extended backend image generation contract to accept `paper_pdf` payloads in `POST /api/images/generate`.
+- Added worker-side prompt enrichment so generic requests (for example: "I need images generated for this paper") are grounded with extracted paper PDF context before Tier A/Tier B generation.
+- Updated frontend Image Studio input panel to accept optional PDF uploads in addition to reference images and send both in one generation request.
+- Updated shared `.agent/context.md` with B0 completion and new prompt-intelligence capability.
+- Resynchronized `.agent/agent.md` and `.agent/context.md` across backend/frontend repositories for continuity.
+
+#### Validation
+- Backend compile checks passed for modified image generation modules.
+- API/type wiring now includes `paper_pdf` on frontend + backend contract.
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: B0 foundation completion with Neon connectivity and migration verification.
 
 #### What This Session Did

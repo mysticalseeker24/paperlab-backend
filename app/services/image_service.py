@@ -2,6 +2,7 @@ import asyncio
 import base64
 import logging
 from datetime import datetime, timezone
+from io import BytesIO
 from urllib.parse import urlparse
 from typing import Any
 
@@ -40,6 +41,86 @@ def _placeholder_tier_a_data_url(prompt: str) -> str:
 """.strip()
     encoded = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
     return f"data:image/svg+xml;base64,{encoded}"
+
+
+def _extract_pdf_text_from_data_url(pdf_payload: str, max_pages: int = 10) -> str:
+    """Extract lightweight text context from a PDF data URL/base64 payload."""
+    if not pdf_payload:
+        return ""
+
+    raw = pdf_payload.strip()
+    if "," in raw and raw.lower().startswith("data:"):
+        raw = raw.split(",", 1)[1]
+
+    try:
+        pdf_bytes = base64.b64decode(raw)
+        import PyPDF2
+
+        reader = PyPDF2.PdfReader(BytesIO(pdf_bytes))
+        pages = []
+        for page in reader.pages[:max_pages]:
+            pages.append((page.extract_text() or "").strip())
+        text = "\n".join(p for p in pages if p)
+        return text[:12000]
+    except Exception as exc:
+        logger.warning("PDF text extraction failed for image prompt enrichment: %s", exc)
+        return ""
+
+
+def _is_generic_prompt(prompt: str) -> bool:
+    p = (prompt or "").strip().lower()
+    if len(p) <= 30:
+        return True
+    generic_markers = [
+        "images for this paper",
+        "generate images",
+        "need images",
+        "make images",
+        "create images",
+        "for this paper",
+    ]
+    return any(m in p for m in generic_markers)
+
+
+async def build_generation_prompt(prompt: str, paper_pdf: str | None = None) -> str:
+    """Build robust image-generation prompt from user text and optional attached paper PDF."""
+    user_prompt = (prompt or "").strip()
+    if not user_prompt:
+        user_prompt = "Generate publication-quality research visuals."
+
+    paper_text = _extract_pdf_text_from_data_url(paper_pdf) if paper_pdf else ""
+    generic = _is_generic_prompt(user_prompt)
+
+    base_instruction = (
+        "Generate publication-quality research visuals with clean layout, clear labels, "
+        "consistent typography, and high information density suitable for academic papers."
+    )
+
+    if paper_text and generic:
+        return (
+            f"{base_instruction} "
+            "From the attached paper content, infer key architecture, methodology, and workflow elements. "
+            "Produce a high-value technical figure that best represents the paper's core contribution. "
+            "If multiple useful visuals are possible, prioritize: system architecture, pipeline flow, and experimental setup. "
+            f"\n\nUser request:\n{user_prompt}\n\nPaper excerpt:\n{paper_text}"
+        )
+
+    if paper_text:
+        return (
+            f"{base_instruction} "
+            "Use the attached paper excerpt as source grounding while following the user request. "
+            f"\n\nUser request:\n{user_prompt}\n\nPaper excerpt:\n{paper_text}"
+        )
+
+    if generic:
+        return (
+            f"{base_instruction} "
+            "Interpret the request broadly and generate a strong default research visual "
+            "(architecture/pipeline style) with clear components and directional flow. "
+            f"\n\nUser request:\n{user_prompt}"
+        )
+
+    return f"{base_instruction}\n\nUser request:\n{user_prompt}"
 
 
 def _normalize_atlas_base_url(raw_url: str) -> str:

@@ -21,6 +21,7 @@ Restructure backend from monolithic orchestrator endpoints into layered architec
 - Atlas Tier A generation path is implemented with resilient polling and placeholder fallback.
 - OpenRouter remains the only language/logic provider surface for backend runtime.
 - Legacy Groq/Gemini-key/Nano-Banana code paths have been removed from backend runtime modules.
+- Image generation accepts optional `paper_pdf` payloads and enriches generic prompts using extracted paper context.
 
 ## Architecture Target
 - Routers: `app/api/routers/*`
@@ -66,6 +67,11 @@ Restructure backend from monolithic orchestrator endpoints into layered architec
    - ~~Request/result/error persistence in DB-backed `image_jobs` model~~
 5. ~~Fix job identity consistency.~~
    - ~~Route-generated `job_id` remains the persisted identity across service/worker lifecycle~~
+
+### Post-B1 Enhancements (COMPLETED: 2026-03-11)
+1. ~~Accept paper PDF input in image generation contract (`paper_pdf`).~~
+2. ~~Add worker-side prompt enrichment for generic requests (for example: "I need images generated for this paper").~~
+3. ~~Wire frontend prompt panel to upload PDF and submit it with generation requests.~~
 
 ## Phase B2 - Main Pipeline Restructure
 1. Extract routers from `app/main.py`.

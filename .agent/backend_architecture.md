@@ -34,3 +34,4 @@ To build a clean, production-ready backend for PaperLab that handles deep AI pro
 *   **Tier A Image APIs**: `AtlasCloud` (using `bytedance/seedream-v5.0-lite/sequential` and `.../edit-sequential`).
 *   **Language & Logic Engines**: Routed exclusively via OpenRouter to `google/gemini-3-flash-preview` and `minimax/minimax-m2.5`.
 *   **Discovery APIs**: `ArXiv API` and `Perplexity API`.
+*   **Prompt Grounding**: Image jobs can ingest optional PDF payloads and enrich broad user prompts with extracted paper context before generation.

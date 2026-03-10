@@ -12,6 +12,7 @@ class ImageGenerateRequest(BaseModel):
     tier: ImageTier = "auto"
     context: str | None = None
     reference_image: str | None = None
+    paper_pdf: str | None = None
 
 
 class DiagramPatchRequest(BaseModel):
