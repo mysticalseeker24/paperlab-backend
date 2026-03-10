@@ -30,17 +30,23 @@ Restructure backend from monolithic orchestrator endpoints into layered architec
 - Workers: `app/workers/*` (ARQ first)
 - Durable job state: Neon tables (including image generation jobs)
 
-## Phase B0 - Backend Foundation (Blocking)
-1. Add backend dependencies.
-   - `sqlalchemy[asyncio]`, `alembic`, `asyncpg`, `arq`, `redis`
-2. Create DB layer.
-   - `backend/paperlab-backend/app/db/session.py`
-   - `backend/paperlab-backend/app/db/base.py`
-   - `backend/paperlab-backend/app/db/models.py`
-3. Create initial schema via Alembic.
-   - users, projects, papers, jobs, image_assets, diagrams, artifacts
-   - include `pgvector` extension migration for embeddings where needed
-4. Introduce env settings for Neon pooled/direct connection strings.
+## Phase B0 - Backend Foundation (COMPLETED: 2026-03-11)
+1. ~~Add backend dependencies.~~
+   - ~~`sqlalchemy[asyncio]`, `alembic`, `asyncpg`, `arq`, `redis`~~
+2. ~~Create DB layer.~~
+   - ~~`backend/paperlab-backend/app/db/session.py`~~
+   - ~~`backend/paperlab-backend/app/db/base.py`~~
+   - ~~`backend/paperlab-backend/app/db/models.py`~~
+3. ~~Create initial schema via Alembic.~~
+   - ~~users, projects, papers, jobs, image_assets, diagrams, artifacts~~
+   - ~~include `pgvector` extension migration for embeddings where needed~~
+4. ~~Introduce env settings for Neon pooled/direct connection strings.~~
+
+### B0 Verification Evidence
+- New migration `alembic/versions/20260311_02_b0_foundation_schema.py` applies core schema plus pgvector enablement.
+- Alembic `upgrade head` completed successfully against Neon Postgres.
+- Live DB verification confirmed tables: `users`, `projects`, `papers`, `jobs`, `image_assets`, `diagrams`, `artifacts`, `image_jobs`, `paper_embeddings`.
+- Live DB verification confirmed extension: `vector`.
 
 ## Phase B1 - Image Generation First (Vertical Slice) (COMPLETED: 2026-03-09)
 1. ~~Create image routers.~~

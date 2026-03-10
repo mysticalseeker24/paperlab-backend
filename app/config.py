@@ -5,9 +5,34 @@ Uses environment variables with sensible defaults.
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+def _normalize_async_db_url(url: str) -> str:
+    """Accept postgres/postgresql URLs and normalize to asyncpg for SQLAlchemy async engines."""
+    raw = (url or "").strip()
+    if raw.startswith("postgres://"):
+        raw = raw.replace("postgres://", "postgresql+asyncpg://", 1)
+    elif raw.startswith("postgresql://"):
+        raw = raw.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+    if not raw.startswith("postgresql+asyncpg://"):
+        return raw
+
+    parsed = urlparse(raw)
+    params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+
+    # asyncpg does not accept libpq-style sslmode/channel_binding kwargs.
+    sslmode = params.pop("sslmode", "")
+    params.pop("channel_binding", None)
+    if sslmode and "ssl" not in params:
+        params["ssl"] = "require" if sslmode.lower() == "require" else sslmode
+
+    rebuilt = parsed._replace(query=urlencode(params, doseq=True))
+    return urlunparse(rebuilt)
 
 # ──────────────────────────────────────────────────────
 #  PATHS
@@ -82,7 +107,11 @@ CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
 # ──────────────────────────────────────────────────────
 #  DATABASE / WORKER
 # ──────────────────────────────────────────────────────
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./paperlab.db")
+DATABASE_URL_POOLED = _normalize_async_db_url(os.getenv("DATABASE_URL_POOLED", ""))
+DATABASE_URL_DIRECT = _normalize_async_db_url(os.getenv("DATABASE_URL_DIRECT", ""))
+DATABASE_URL = _normalize_async_db_url(
+    os.getenv("DATABASE_URL", DATABASE_URL_POOLED or "sqlite+aiosqlite:///./paperlab.db")
+)
 AUTO_CREATE_IMAGE_JOBS_TABLE = os.getenv("AUTO_CREATE_IMAGE_JOBS_TABLE", "true").lower() == "true"
 
 ARQ_REDIS_HOST = os.getenv("ARQ_REDIS_HOST", "127.0.0.1")

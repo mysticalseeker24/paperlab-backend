@@ -2,6 +2,22 @@
 
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: B0 foundation completion with Neon connectivity and migration verification.
+
+#### What This Session Did
+- Pushed prior backend consolidation work to `origin/main` (`2172c51`) before starting B0 completion.
+- Completed B0 schema layer by adding full foundational SQLAlchemy models for users/projects/papers/jobs/image_assets/diagrams/artifacts and paper embeddings.
+- Added Alembic migration `20260311_02_b0_foundation_schema.py` including pgvector extension enablement and Postgres vector column provisioning.
+- Updated DB config normalization to make Neon/libpq-style URLs asyncpg-compatible (maps `sslmode` to `ssl`, strips unsupported `channel_binding`).
+- Added/standardized pooled/direct DB URL environment support via `DATABASE_URL_POOLED`, `DATABASE_URL_DIRECT`, and `DATABASE_URL` selection logic.
+
+#### Validation
+- Python compile checks passed for modified config/db/alembic modules.
+- `alembic upgrade head` succeeded against Neon.
+- Post-migration DB probe confirmed all B0 tables plus `vector` extension are present.
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: Documentation gap closure for Image Studio zoom controls and AtlasCloud runtime behavior, plus B0/architecture verification.
 
 #### What This Session Did
@@ -10,12 +26,12 @@
 - Performed explicit verification pass against backend implementation plan checkpoints.
 
 #### Verification Outcome
-- **B0 Foundation**: `PARTIALLY ACHIEVED`.
-	- Achieved: dependency additions, DB layer files (`app/db/*`), Alembic setup, image_jobs migration, and environment settings for DB/ARQ.
-	- Not yet achieved: the broader initial schema (`users`, `projects`, `papers`, `jobs`, `image_assets`, `diagrams`, `artifacts`) and pgvector migration were not implemented.
+- **B0 Foundation**: `PARTIALLY ACHIEVED` at the time of this session.
+  - Achieved: dependency additions, DB layer files (`app/db/*`), Alembic setup, image_jobs migration, and environment settings for DB/ARQ.
+  - Not yet achieved at that time: full initial schema (`users`, `projects`, `papers`, `jobs`, `image_assets`, `diagrams`, `artifacts`) and pgvector migration.
 - **Architecture Target**: `PARTIALLY ACHIEVED`.
-	- Achieved: router/service/db/worker structure exists for Image Studio vertical slice (`app/api/routers`, `app/services`, `app/db`, `app/workers`) and durable `image_jobs` state.
-	- Not yet achieved: monolithic pipeline routes/orchestration still centered in `app/main.py` and `app/pipeline.py`; full pipeline migration to routerized service/worker architecture is pending (B2+).
+  - Achieved: router/service/db/worker structure exists for Image Studio vertical slice (`app/api/routers`, `app/services`, `app/db`, `app/workers`) and durable `image_jobs` state.
+  - Not yet achieved: monolithic pipeline routes/orchestration still centered in `app/main.py` and `app/pipeline.py`; full pipeline migration to routerized service/worker architecture is pending (B2+).
 
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
