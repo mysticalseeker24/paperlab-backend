@@ -1,5 +1,26 @@
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: Playground Slice 5 tools integration and migration-chain validation.
+
+#### What This Session Did
+- Added staged tools execution service `app/services/playground_tools.py` with curated tool set (`source-search`, `source-stats`, `readiness-check`) and DB-backed run persistence.
+- Added new ORM model `PlaygroundToolRun` in `app/db/models.py`.
+- Expanded isolated playground router `app/api/routers/playground.py` with:
+  - `GET /api/playground/tools`
+  - `POST /api/playground/tools/{tool_id}`
+  - `GET /api/playground/tools/runs/{session_id}`
+  - `GET /api/playground/tools/runs/{session_id}/{run_id}`
+- Added forward Alembic migration `20260311_04_playground_tool_runs.py` for `playground_tool_runs`.
+- Corrected migration chain issues discovered during smoke test:
+  - Fixed `20260311_03` down revision to `20260311_02`.
+  - Shortened revision identifiers to fit existing `alembic_version.version_num` width (`20260311_03`, `20260311_04`).
+
+#### Validation
+- Compile checks passed for modified backend modules.
+- `alembic upgrade head` succeeded through revisions `20260311_03` and `20260311_04`.
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: Playground Slice 4 migration and provider-backed discovery search integration.
 
 #### What This Session Did

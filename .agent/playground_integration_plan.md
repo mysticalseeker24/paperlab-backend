@@ -97,6 +97,21 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - `playground_chat_messages`
   - `playground_readiness_checks`
 
+### Slice 5 Tools Progress (COMPLETED: 2026-03-11)
+- Added staged tools service and DB-backed run history:
+  - `app/services/playground_tools.py`
+  - `app/db/models.py` (`playground_tool_runs`)
+- Added isolated tool endpoints under `/api/playground/tools*`:
+  - `GET /api/playground/tools`
+  - `POST /api/playground/tools/{tool_id}`
+  - `GET /api/playground/tools/runs/{session_id}`
+  - `GET /api/playground/tools/runs/{session_id}/{run_id}`
+- Added migration:
+  - `alembic/versions/20260311_04_playground_tool_runs.py`
+- Smoke-tested Alembic migration path to head:
+  - corrected `20260311_03` parent to `20260311_02`
+  - shortened revision IDs to fit existing `alembic_version.version_num` width (`20260311_03`, `20260311_04`)
+
 6. Config and docs
 - Merge only required env keys into `.env.example`.
 - Keep `.agent/context.md` synced across frontend/backend at every milestone.

@@ -1,7 +1,7 @@
 """Create staged playground persistence tables.
 
-Revision ID: 20260311_03_playground_staged_tables
-Revises: 20260311_02_b0_foundation_schema
+Revision ID: 20260311_03
+Revises: 20260311_02
 Create Date: 2026-03-11
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = "20260311_03_playground_staged_tables"
-down_revision = "20260311_02_b0_foundation_schema"
+revision = "20260311_03"
+down_revision = "20260311_02"
 branch_labels = None
 depends_on = None
 

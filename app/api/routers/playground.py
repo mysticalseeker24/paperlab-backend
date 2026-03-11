@@ -13,9 +13,16 @@ from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, S
 from app.schemas.source import SearchResponse, SourceAddRequest, SourceResponse, SourceSearchRequest
 from app.schemas.chat import ChatMessageResponse, ChatSendRequest
 from app.schemas.readiness import ReadinessOverview
+from app.schemas.tool_run import ToolRunRequest, ToolRunResponse
 from app.services.playground_chat import chat_with_sources, get_chat_history, rebuild_source_chunks
 from app.services.playground_discovery import search_sources
 from app.services.playground_readiness import evaluate_readiness, get_readiness
+from app.services.playground_tools import (
+    execute_tool_run,
+    get_tool_run,
+    list_available_tools,
+    list_tool_runs,
+)
 from app.services.playground_store import (
     add_source,
     create_session,
@@ -178,3 +185,36 @@ async def playground_readiness_get(session_id: str, session: DBSession):
     if not row:
         raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
     return await get_readiness(session, session_id)
+
+
+@router.get("/tools")
+async def playground_list_tools():
+    return {"tools": list_available_tools()}
+
+
+@router.post("/tools/{tool_id}", response_model=ToolRunResponse)
+async def playground_run_tool(tool_id: str, request: ToolRunRequest, session: DBSession):
+    try:
+        return await execute_tool_run(session, tool_id, request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/tools/runs/{session_id}", response_model=list[ToolRunResponse])
+async def playground_get_tool_runs(session_id: str, session: DBSession, tool_id: str | None = None):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await list_tool_runs(session, session_id, tool_id=tool_id)
+
+
+@router.get("/tools/runs/{session_id}/{run_id}", response_model=ToolRunResponse)
+async def playground_get_tool_run(session_id: str, run_id: str, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+
+    run = await get_tool_run(session, session_id, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Tool run not found")
+    return run
