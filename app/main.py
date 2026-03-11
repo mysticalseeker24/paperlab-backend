@@ -33,6 +33,7 @@ from app.models.schemas import (
 )
 from app.api.routers.images import router as images_router
 from app.api.routers.jobs import router as jobs_router
+from app.api.routers.playground import router as playground_router
 from app.db.base import Base
 from app.db.models import ImageJob  # noqa: F401 - ensure metadata registration
 from app.db.session import engine
@@ -113,6 +114,7 @@ orchestrator.set_progress_callback(broadcast_progress)
 
 app.include_router(images_router)
 app.include_router(jobs_router)
+app.include_router(playground_router)
 
 
 # ──────────────────────────────────────────────────────

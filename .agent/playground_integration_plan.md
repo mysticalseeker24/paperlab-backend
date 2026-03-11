@@ -20,9 +20,15 @@ Use staged migration from snapshot into current architecture. Do not directly me
 - Added modules: `chat.py`, `session.py`, `source.py`, `tool_run.py`, `readiness.py` + package `__init__.py`.
 - Preserved existing pipeline/image contracts (`app/models/schemas.py`, `app/models/image_jobs.py`) to avoid regressions.
 
-2. Services and agent logic
-- Port reusable logic from `playground_snapshot/app/services/*` and `playground_snapshot/app/agents/*`.
-- Keep current image generation service stable while adding playground capabilities incrementally.
+2. Services and agent logic (PARTIAL: 2026-03-11)
+- Added non-breaking utility services adapted from snapshot:
+  - `app/services/playground_chunking.py`
+  - `app/services/playground_pdf_parser.py`
+  - `app/services/playground_pdf_access.py`
+- Added staged playground entrypoint router `app/api/routers/playground.py` with:
+  - `GET /api/playground/health`
+  - `POST /api/playground/chunk-preview`
+- Existing image/pipeline runtime behavior preserved; no replacement of current job/database paths.
 
 3. API routes
 - Introduce selected playground routes under current app structure (`app/api/*`) behind clean prefixes.
