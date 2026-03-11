@@ -37,6 +37,21 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - `GET /api/jobs/{job_id}`
   - `PATCH /api/images/diagrams/{job_id}`
 
+### Slice 3 Progress (PARTIAL: 2026-03-11)
+- Added staged DB-backed playground models in current stack:
+  - `playground_sessions`
+  - `playground_sources`
+- Added persistence service: `app/services/playground_store.py`.
+- Expanded isolated playground router with session/source endpoints:
+  - `POST /api/playground/sessions`
+  - `GET /api/playground/sessions`
+  - `GET /api/playground/sessions/{session_id}`
+  - `PATCH /api/playground/sessions/{session_id}`
+  - `PATCH /api/playground/sessions/{session_id}/stage`
+  - `POST /api/playground/sessions/{session_id}/sources`
+  - `GET /api/playground/sessions/{session_id}/sources`
+- Existing image and pipeline endpoints remain unchanged.
+
 4. Providers and integrations
 - Evaluate providers in `playground_snapshot/app/providers/*`.
 - Keep current OpenRouter + Atlas provider contract unless explicit expansion is approved.

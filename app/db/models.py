@@ -1,7 +1,8 @@
 from datetime import datetime
+import uuid
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
@@ -158,3 +159,45 @@ class ImageJob(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlaygroundSession(Base):
+    """Staged playground session workspace state."""
+
+    __tablename__ = "playground_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True, default="default-user")
+    project_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False, default="Untitled Session")
+    idea_raw: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idea_refined: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stage: Mapped[str] = mapped_column(String(50), nullable=False, default="ideate", index=True)
+    metadata_json: Mapped[dict[str, Any] | None] = mapped_column(JSON_TYPE, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PlaygroundSource(Base):
+    """Papers and external sources attached to a playground session."""
+
+    __tablename__ = "playground_sources"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    external_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    doi: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    authors: Mapped[list[str] | None] = mapped_column(JSON_TYPE, nullable=True)
+    venue: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
+    citations_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    relevance_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tags: Mapped[list[str] | None] = mapped_column(JSON_TYPE, nullable=True)
+    is_uploaded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    file_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    open_access_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    metadata_json: Mapped[dict[str, Any] | None] = mapped_column(JSON_TYPE, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

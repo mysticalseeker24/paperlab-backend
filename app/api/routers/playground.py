@@ -2,9 +2,25 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
-from fastapi import APIRouter
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import get_db_session
+from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, StageUpdate
+from app.schemas.source import SourceAddRequest, SourceResponse
+from app.services.playground_store import (
+    add_source,
+    create_session,
+    get_session,
+    get_session_response,
+    list_sessions,
+    list_sources,
+    update_session,
+    update_stage,
+)
 from app.services.playground_chunking import chunk_text, count_tokens
 
 router = APIRouter(prefix="/api/playground", tags=["playground"])
@@ -15,6 +31,9 @@ class ChunkPreviewRequest(BaseModel):
     max_tokens: int = Field(default=512, ge=64, le=2048)
     overlap_tokens: int = Field(default=64, ge=0, le=512)
     respect_sections: bool = True
+
+
+DBSession = Annotated[AsyncSession, Depends(get_db_session)]
 
 
 @router.get("/health")
@@ -39,3 +58,57 @@ async def playground_chunk_preview(request: ChunkPreviewRequest):
         "input_tokens": count_tokens(request.text),
         "chunks": chunks,
     }
+
+
+@router.post("/sessions", response_model=SessionResponse)
+async def playground_create_session(request: SessionCreate, session: DBSession):
+    return await create_session(session, request)
+
+
+@router.get("/sessions", response_model=list[SessionResponse])
+async def playground_list_sessions(
+    session: DBSession,
+    user_id: str = Query(default="default-user"),
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    return await list_sessions(session, user_id=user_id, limit=limit)
+
+
+@router.get("/sessions/{session_id}", response_model=SessionResponse)
+async def playground_get_session(session_id: str, session: DBSession):
+    response = await get_session_response(session, session_id)
+    if response is None:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return response
+
+
+@router.patch("/sessions/{session_id}", response_model=SessionResponse)
+async def playground_update_session(session_id: str, request: SessionUpdate, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await update_session(session, row, request)
+
+
+@router.patch("/sessions/{session_id}/stage", response_model=SessionResponse)
+async def playground_update_stage(session_id: str, request: StageUpdate, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await update_stage(session, row, request)
+
+
+@router.post("/sessions/{session_id}/sources", response_model=SourceResponse)
+async def playground_add_source(session_id: str, request: SourceAddRequest, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await add_source(session, session_id, request)
+
+
+@router.get("/sessions/{session_id}/sources", response_model=list[SourceResponse])
+async def playground_list_sources(session_id: str, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await list_sources(session, session_id)
