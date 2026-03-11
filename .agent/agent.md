@@ -18,6 +18,7 @@
 - Created local safety references before integration: tag `backup-main-before-playground-2026-03-11` and branch `preserve/feature-playground` tracking `origin/feature/playground`.
 - Created integration work branch `integration/playground-restructure` from `origin/main` to prevent direct merge chaos.
 - Imported the full `origin/feature/playground` tree into `playground_snapshot/` (namespaced snapshot) so no contributor code is lost while preserving current backend runtime paths.
+- Committed the integration bootstrap checkpoint on `integration/playground-restructure` as `6d853ef` (`chore: bootstrap lossless playground integration workspace`).
 
 #### Next Steps
 - Perform staged migration from `playground_snapshot/` into current backend architecture in slices (schemas/services/routes/providers/migrations), with validation after each slice.
