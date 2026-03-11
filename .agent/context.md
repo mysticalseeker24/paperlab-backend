@@ -21,6 +21,7 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
 - **Tier A Efficiency & Scale**: Atlas generation now supports user-controlled `num_images` with strict 1-6 bounds, adaptive polling to reduce provider requests, and multi-image result payloads.
 - **Tier A Inline Edit Workflow**: Generated images now support comment-driven edit requests via Seedream `edit-sequential` by sending hovered image as `reference_image`.
 - **Tier B Diagram Reliability**: Tier B now generates AI-planned node/edge graphs, returns deterministic SVG plus draw.io XML payload, and supports persistent manual edits via `PATCH /api/images/diagrams/{job_id}`.
+- **Playground Integration Safety Track**: Local integration is now running on `integration/playground-restructure` with lossless preservation refs (`backup-main-before-playground-2026-03-11`, `preserve/feature-playground`) and a full imported snapshot at `playground_snapshot/` for staged, architecture-aligned migration.
 - **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
 - **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
 - **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.

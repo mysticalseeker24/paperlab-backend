@@ -1,0 +1,52 @@
+# Playground Integration Plan (Lossless + Clean Merge)
+
+Last updated: 2026-03-11
+
+## Objective
+Integrate contributor work from `origin/feature/playground` into the current backend without losing important code and without destabilizing existing B0/B1 runtime features.
+
+## Safety Baseline (Completed)
+- Created tag: `backup-main-before-playground-2026-03-11`
+- Created preserve branch: `preserve/feature-playground` (tracks `origin/feature/playground`)
+- Created integration branch: `integration/playground-restructure` (from `origin/main`)
+- Imported full contributor branch snapshot into: `playground_snapshot/`
+
+## Strategy
+Use staged migration from snapshot into current architecture. Do not directly merge unrelated histories into `main`.
+
+## Migration Slices
+1. Contracts and schemas
+- Compare `playground_snapshot/app/models/*`, `playground_snapshot/app/schemas/*`
+- Integrate compatible request/response contracts into current models.
+
+2. Services and agent logic
+- Port reusable logic from `playground_snapshot/app/services/*` and `playground_snapshot/app/agents/*`.
+- Keep current image generation service stable while adding playground capabilities incrementally.
+
+3. API routes
+- Introduce selected playground routes under current app structure (`app/api/*`) behind clean prefixes.
+- Ensure existing routes remain backward-compatible:
+  - `POST /api/images/generate`
+  - `GET /api/jobs/{job_id}`
+  - `PATCH /api/images/diagrams/{job_id}`
+
+4. Providers and integrations
+- Evaluate providers in `playground_snapshot/app/providers/*`.
+- Keep current OpenRouter + Atlas provider contract unless explicit expansion is approved.
+
+5. Database and migrations
+- Do not overwrite current Alembic history.
+- Create forward migrations from current head for any adopted playground schema pieces.
+
+6. Config and docs
+- Merge only required env keys into `.env.example`.
+- Keep `.agent/context.md` synced across frontend/backend at every milestone.
+
+## Validation Gate Per Slice
+- Import/compile checks for modified modules.
+- Endpoint smoke tests for existing + newly integrated routes.
+- Migration dry-run safety checks before applying DB changes.
+
+## Finalization
+- Merge `integration/playground-restructure` into local `main` only after all slices pass.
+- Push `main` after final verification.
