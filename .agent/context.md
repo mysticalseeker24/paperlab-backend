@@ -33,6 +33,7 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
 - **Playground Tool Validation Tests Added**: Introduced backend unit tests for tool request validation in `tests/test_playground_tools_validation.py` and verified pass via `python -m unittest`.
 - **Playground Tools API Tests Added**: Added endpoint-level tests for `/api/playground/tools*` with dependency overrides/mocked services in `tests/test_playground_tools_api.py`, covering happy-path responses and 400/404 error flows.
 - **Playground Tools DB Integration Test Added**: Added sqlite-backed integration test in `tests/test_playground_tools_db_integration.py` validating real persistence path for `POST /api/playground/tools/source-stats` plus run-history retrieval endpoints.
+- **Playground Merge Readiness Artifacts Added**: Added `.agent/playground_merge_checklist.md`, `.agent/playground_pr_summary.md`, and `.agent/playground_squash_merge_strategy.md` to support safe PR review and squash-merge execution.
 - **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
 - **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
 - **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.
