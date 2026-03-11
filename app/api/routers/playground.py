@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db_session
 from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, StageUpdate
-from app.schemas.source import SourceAddRequest, SourceResponse
+from app.schemas.source import SearchResponse, SourceAddRequest, SourceResponse, SourceSearchRequest
 from app.schemas.chat import ChatMessageResponse, ChatSendRequest
 from app.schemas.readiness import ReadinessOverview
 from app.services.playground_chat import chat_with_sources, get_chat_history, rebuild_source_chunks
+from app.services.playground_discovery import search_sources
 from app.services.playground_readiness import evaluate_readiness, get_readiness
 from app.services.playground_store import (
     add_source,
@@ -116,6 +117,14 @@ async def playground_list_sources(session_id: str, session: DBSession):
     if not row:
         raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
     return await list_sources(session, session_id)
+
+
+@router.post("/sessions/{session_id}/sources/search", response_model=SearchResponse)
+async def playground_search_sources(session_id: str, request: SourceSearchRequest, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await search_sources(request)
 
 
 @router.post("/sessions/{session_id}/sources/{source_id}/index")
