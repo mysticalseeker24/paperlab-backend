@@ -13,6 +13,7 @@ class ImageGenerateRequest(BaseModel):
     context: str | None = None
     reference_image: str | None = None
     paper_pdf: str | None = None
+    num_images: int = Field(default=1, ge=1, le=6)
 
 
 class DiagramPatchRequest(BaseModel):

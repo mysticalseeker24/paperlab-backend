@@ -19,6 +19,7 @@ To build a clean, production-ready backend for PaperLab that handles deep AI pro
 *   **Implementation**: All heavy AI orchestration goes to background workers, returning a task ID to the UI for WebSocket polling.
 	*   **Stage 1**: ARQ handles queue-backed async jobs quickly for MVP.
 	*   **Stage 2**: Temporal is introduced for long-running, multi-step, failure-prone workflows requiring durable retries and state recovery.
+*   **Lifecycle Rule**: FastAPI lifespan initializes one shared ARQ Redis pool at startup and closes it on shutdown. Enqueue operations reuse this pool and only fall back to inline execution when Redis is unreachable.
 
 ## 4. File & Asset Storage (Neon Native)
 **Tech Stack**: `Neon DB` (`BYTEA`/Large Objects and `TEXT`/`JSONB` columns)
@@ -35,3 +36,5 @@ To build a clean, production-ready backend for PaperLab that handles deep AI pro
 *   **Language & Logic Engines**: Routed exclusively via OpenRouter to `google/gemini-3-flash-preview` and `minimax/minimax-m2.5`.
 *   **Discovery APIs**: `ArXiv API` and `Perplexity API`.
 *   **Prompt Grounding**: Image jobs can ingest optional PDF payloads and enrich broad user prompts with extracted paper context before generation.
+*   **Tier A Efficiency Controls**: Atlas generation uses bounded 1-6 image output, adaptive polling with fewer status calls, and result normalization into `image_url` + `image_urls`.
+*   **Tier B Diagram Path**: Tier B uses OpenRouter to plan node-edge graph JSON, then synthesizes deterministic SVG and draw.io XML payloads so users can both comment-edit and manually edit in tools like diagrams.net.

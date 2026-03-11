@@ -17,6 +17,10 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
 - **Image Studio UX Controls**: Zoom in, zoom out, reset, and fit-to-diagram controls are implemented for generated Tier A renders and Tier B editable canvas flows.
 - **AtlasCloud Runtime Reliability**: Atlas base URL normalization and resilient prediction/result polling are active in backend image generation (`/model/prediction/{id}` with `/model/result/{id}` fallback).
 - **Prompt Intelligence Upgrade**: Image generation now accepts optional paper PDF payloads and enriches generic prompts (for example, "I need images generated for this paper") using extracted paper context.
+- **ARQ Runtime Lifecycle**: Backend app lifespan now initializes a shared ARQ Redis pool on startup and closes it on shutdown; enqueue path reuses this pool and retains inline fallback only when Redis is unavailable.
+- **Tier A Efficiency & Scale**: Atlas generation now supports user-controlled `num_images` with strict 1-6 bounds, adaptive polling to reduce provider requests, and multi-image result payloads.
+- **Tier A Inline Edit Workflow**: Generated images now support comment-driven edit requests via Seedream `edit-sequential` by sending hovered image as `reference_image`.
+- **Tier B Diagram Reliability**: Tier B now generates AI-planned node/edge graphs, returns deterministic SVG plus draw.io XML payload, and supports persistent manual edits via `PATCH /api/images/diagrams/{job_id}`.
 - **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
 - **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
 - **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.

@@ -14,6 +14,7 @@ Endpoints:
 import uuid
 import logging
 import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
@@ -36,6 +37,7 @@ from app.db.base import Base
 from app.db.models import ImageJob  # noqa: F401 - ensure metadata registration
 from app.db.session import engine
 from app.pipeline import orchestrator
+from app.workers.runtime import close_arq_pool, get_arq_pool, init_arq_pool
 
 # ──────────────────────────────────────────────────────
 #  LOGGING
@@ -50,10 +52,36 @@ logger = logging.getLogger(__name__)
 # ──────────────────────────────────────────────────────
 #  APP INIT
 # ──────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if AUTO_CREATE_IMAGE_JOBS_TABLE:
+        # Dev bootstrap: keeps local testing easy before full Alembic workflow is applied.
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+    arq_ready = await init_arq_pool()
+
+    logger.info("=" * 60)
+    logger.info("  Paper-to-Project Pipeline v1.0")
+    logger.info("=" * 60)
+    logger.info(f"  OpenRouter API: {'✓ configured' if OPENROUTER_API_KEY else '✗ not set'}")
+    logger.info(f"  Atlas API:      {'✓ configured' if ATLAS_API_KEY else '✗ not set'}")
+    logger.info(f"  ARQ Redis:      {'✓ connected' if arq_ready else '✗ unavailable (inline fallback)'}")
+    logger.info(f"  Output dir: {OUTPUT_DIR}")
+    logger.info(f"  Server:     http://{API_HOST}:{API_PORT}")
+    logger.info("=" * 60)
+
+    try:
+        yield
+    finally:
+        await close_arq_pool()
+
+
 app = FastAPI(
     title="Paper-to-Project Pipeline",
     description="Transform research papers into professional, diagram-filled LaTeX projects.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # CORS
@@ -111,6 +139,7 @@ async def health_check():
         "apis": {
             "openrouter": bool(OPENROUTER_API_KEY),
             "atlas": bool(ATLAS_API_KEY),
+            "arq_redis": bool(get_arq_pool()),
         },
     }
 
@@ -295,26 +324,6 @@ async def process_sync(
         "overleaf_url": result.overleaf_url,
         "overleaf_files": result.overleaf_files,
     }
-
-
-# ──────────────────────────────────────────────────────
-#  STARTUP
-# ──────────────────────────────────────────────────────
-@app.on_event("startup")
-async def startup():
-    if AUTO_CREATE_IMAGE_JOBS_TABLE:
-        # Dev bootstrap: keeps local testing easy before full Alembic workflow is applied.
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-
-    logger.info("=" * 60)
-    logger.info("  Paper-to-Project Pipeline v1.0")
-    logger.info("=" * 60)
-    logger.info(f"  OpenRouter API: {'✓ configured' if OPENROUTER_API_KEY else '✗ not set'}")
-    logger.info(f"  Atlas API:      {'✓ configured' if ATLAS_API_KEY else '✗ not set'}")
-    logger.info(f"  Output dir: {OUTPUT_DIR}")
-    logger.info(f"  Server:     http://{API_HOST}:{API_PORT}")
-    logger.info("=" * 60)
 
 
 # ──────────────────────────────────────────────────────

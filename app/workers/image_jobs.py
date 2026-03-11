@@ -30,6 +30,7 @@ async def run_image_job(ctx: dict, job_id: str) -> None:
 
             reference_image = None
             paper_pdf = None
+            num_images = 1
             if job.context:
                 try:
                     import json
@@ -38,15 +39,23 @@ async def run_image_job(ctx: dict, job_id: str) -> None:
                         reference_image = ctx_dict["reference_image"]
                     if isinstance(ctx_dict, dict) and "paper_pdf" in ctx_dict:
                         paper_pdf = ctx_dict["paper_pdf"]
+                    if isinstance(ctx_dict, dict) and "num_images" in ctx_dict:
+                        num_images = int(ctx_dict["num_images"])
                 except Exception:
                     pass
+
+            num_images = max(1, min(6, num_images))
 
             enriched_prompt = await build_generation_prompt(job.prompt, paper_pdf=paper_pdf)
 
             if job.tier == "tier_b":
                 result_payload = await generate_tier_b_result(enriched_prompt, job_id)
             else:
-                result_payload = await generate_tier_a_result(enriched_prompt, reference_image=reference_image)
+                result_payload = await generate_tier_a_result(
+                    enriched_prompt,
+                    reference_image=reference_image,
+                    num_images=num_images,
+                )
 
             await update_job_progress(session, job_id, 90)
             await complete_job(session, job_id, result_payload)

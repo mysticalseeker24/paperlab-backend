@@ -1,4 +1,32 @@
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Backend documentation hardening (README rewrite + Atlas image model reference documentation).
+
+#### What This Session Did
+- Rewrote backend `README.md` to reflect current backend reality end-to-end: architecture, setup, Neon migrations, ARQ worker flow, API contracts, and startup orchestration.
+- Added `.agent/image.md` as the canonical AtlasCloud image model reference for Seedream generation/edit-sequential usage in this repository.
+- Preserved current provider/runtime contracts (OpenRouter + AtlasCloud) and documented bounded multi-image behavior used by backend jobs.
+
+#### Validation
+- Documentation content was aligned against live backend modules (`app/config.py`, routers, services, workers, and db models) before writeback.
+
 ## Session Log (Newest First)
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Tier 2 hardening (ARQ lifecycle, Atlas efficiency, multi-image edits, and robust SVG diagram generation).
+
+#### What This Session Did
+- Added backend lifespan-managed ARQ runtime pool (`init` on startup, `close` on shutdown) and switched enqueue flow to shared pool reuse.
+- Extended image generation contract with `num_images` (1-6) and propagated this through durable job context into worker execution.
+- Reworked Atlas polling strategy to reduce unnecessary requests (adaptive polling, bounded attempts, prediction-first with periodic result fallback).
+- Added multi-image Tier A payload support (`image_urls`) while preserving single-image compatibility (`image_url`).
+- Implemented hover-to-edit workflow support by accepting comment-driven regeneration with reference image (Seedream `edit-sequential` path).
+- Replaced Tier B placeholder graph path with LLM-planned graph generation, deterministic SVG synthesis, and draw.io XML export payload.
+
+#### Validation
+- Backend compile check passed for modified `main`, worker runtime/enqueue, image service, API model, and worker modules.
+- Frontend compile/lint check passed for updated image-gen UI modules and API types.
 
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`

@@ -24,11 +24,12 @@ async def generate_image(
     import json
     # Merge media/context payload into durable job context JSON
     job_context = request.context
-    if request.reference_image or request.paper_pdf:
+    if request.reference_image or request.paper_pdf or request.num_images:
         ctx_dict = {
             "original_context": request.context,
             "reference_image": request.reference_image,
             "paper_pdf": request.paper_pdf,
+            "num_images": request.num_images,
         }
         job_context = json.dumps(ctx_dict)
 

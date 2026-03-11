@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import json
 import logging
 from datetime import datetime, timezone
 from io import BytesIO
@@ -21,6 +22,7 @@ from app.config import (
     ATLAS_PROMPT_OPTIMIZE_MODE,
 )
 from app.db.models import ImageJob
+from app.utils.openrouter_client import openrouter_generate
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +170,16 @@ def _extract_output_url(payload: dict[str, Any]) -> str | None:
     return None
 
 
+def _extract_output_urls(payload: dict[str, Any]) -> list[str]:
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    outputs = data.get("outputs") if isinstance(data.get("outputs"), list) else payload.get("outputs")
+    if isinstance(outputs, list) and outputs:
+        return [str(url) for url in outputs if isinstance(url, str) and url.strip()]
+
+    single = _extract_output_url(payload)
+    return [single] if single else []
+
+
 async def create_job(session: AsyncSession, *, job_id: str, prompt: str, tier: str, context: str | None) -> ImageJob:
     job = ImageJob(
         id=job_id,
@@ -255,19 +267,24 @@ async def patch_tier_b_graph(session: AsyncSession, job_id: str, nodes: list[dic
     return job
 
 
-async def _atlas_generate_image_url(prompt: str, reference_image: str | None = None) -> str | None:
+async def _atlas_generate_image_urls(
+    prompt: str,
+    reference_image: str | None = None,
+    num_images: int = 1,
+) -> list[str]:
     if not ATLAS_API_KEY:
-        return None
+        return []
 
     base_url = _normalize_atlas_base_url(ATLAS_BASE_URL)
     model_id = ATLAS_IMAGE_EDIT_MODEL if reference_image else ATLAS_IMAGE_MODEL
 
     # Atlas model APIs are async. Generate request then poll prediction/result until complete.
+    request_count = max(1, min(6, num_images, ATLAS_MAX_IMAGES))
     payload = {
         "model": model_id,
         "prompt": prompt,
         "size": ATLAS_IMAGE_SIZE,
-        "max_images": max(1, min(15, ATLAS_MAX_IMAGES)),
+        "max_images": request_count,
         "output_format": ATLAS_OUTPUT_FORMAT,
         "enable_base64_output": False,
     }
@@ -288,27 +305,37 @@ async def _atlas_generate_image_url(prompt: str, reference_image: str | None = N
         # 1. Start Image Generation
         resp = await client.post(f"{base_url}/model/generateImage", headers=headers, json=payload)
         if resp.status_code != 200:
-            logger.error(f"Atlas API Error starting job: {resp.status_code} {resp.text}")
+            logger.error("Atlas API Error starting job: %s %s", resp.status_code, resp.text)
         resp.raise_for_status()
 
         body = resp.json()
+        immediate_urls = _extract_output_urls(body)
+        if immediate_urls:
+            return immediate_urls[:request_count]
+
         prediction_id = _extract_prediction_id(body)
 
         if not prediction_id:
-            logger.error(f"No prediction ID returned from Atlas API: {body}")
-            return None
+            logger.error("No prediction ID returned from Atlas API: %s", body)
+            return []
 
-        # 2. Poll for status. Seedream docs use /model/prediction/{id}; keep /result as fallback.
-        poll_urls = [
-            f"{base_url}/model/prediction/{prediction_id}",
-            f"{base_url}/model/result/{prediction_id}",
-        ]
+        # Poll with bounded retries and adaptive intervals to reduce request count and cost.
+        prediction_url = f"{base_url}/model/prediction/{prediction_id}"
+        result_url = f"{base_url}/model/result/{prediction_id}"
 
-        for _ in range(60): # 120 second timeout
-            await asyncio.sleep(2)
+        poll_delay = 2.0
+        max_attempts = 24
+
+        for attempt in range(max_attempts):
+            await asyncio.sleep(poll_delay)
+            poll_delay = min(poll_delay + 0.75, 8.0)
 
             poll_result: dict[str, Any] | None = None
-            for poll_url in poll_urls:
+            poll_candidates = [prediction_url]
+            if attempt % 4 == 0:
+                poll_candidates.append(result_url)
+
+            for poll_url in poll_candidates:
                 poll_resp = await client.get(poll_url, headers={"Authorization": f"Bearer {ATLAS_API_KEY}"})
                 if poll_resp.status_code == 404:
                     continue
@@ -326,56 +353,221 @@ async def _atlas_generate_image_url(prompt: str, reference_image: str | None = N
             status = str(raw_status).lower()
 
             if status in ["completed", "succeeded", "success", "done"]:
-                output_url = _extract_output_url(poll_result)
-                if output_url:
-                    return output_url
+                output_urls = _extract_output_urls(poll_result)
+                if output_urls:
+                    return output_urls[:request_count]
                 logger.error("Atlas job succeeded but no output URL: %s", poll_result)
-                return None
+                return []
 
             if status in ["failed", "error"]:
                 error_msg = data.get("error") or poll_result.get("error") or "Atlas generation failed"
                 logger.error(f"Atlas API failed generation: {error_msg}")
-                return None
+                return []
             # else: queued/created/processing/pending; continue polling
 
-    return None
+    return []
 
 
-async def generate_tier_a_result(prompt: str, reference_image: str | None = None) -> dict[str, Any]:
+async def generate_tier_a_result(
+    prompt: str,
+    reference_image: str | None = None,
+    num_images: int = 1,
+) -> dict[str, Any]:
+    bounded_count = max(1, min(6, num_images))
     try:
-        atlas_url = await _atlas_generate_image_url(prompt, reference_image=reference_image)
-        if atlas_url:
+        atlas_urls = await _atlas_generate_image_urls(
+            prompt,
+            reference_image=reference_image,
+            num_images=bounded_count,
+        )
+        if atlas_urls:
             return {
                 "type": "tier_a",
-                "image_url": atlas_url,
+                "image_url": atlas_urls[0],
+                "image_urls": atlas_urls,
             }
     except Exception as exc:
         logger.warning("Atlas image generation failed, falling back to placeholder: %s", exc)
 
+    fallback_url = _placeholder_tier_a_data_url(prompt)
     return {
         "type": "tier_a",
-        "image_url": _placeholder_tier_a_data_url(prompt),
+        "image_url": fallback_url,
+        "image_urls": [fallback_url for _ in range(bounded_count)],
     }
 
 
 async def generate_tier_b_result(prompt: str, job_id: str) -> dict[str, Any]:
-    # Deterministic fallback graph for frontend editing/persistence tests.
-    # Prompt is intentionally retained for future LLM graph generation refinement.
-    _ = prompt
-    await asyncio.sleep(0.05)
+    nodes = [
+        {"id": "n1", "type": "input", "x": 120, "y": 120, "width": 220, "height": 90, "text": "Input Data", "color": "#ffffff"},
+        {"id": "n2", "type": "process", "x": 430, "y": 120, "width": 260, "height": 90, "text": "Model / Process", "color": "#d9f99d"},
+        {"id": "n3", "type": "output", "x": 760, "y": 120, "width": 220, "height": 90, "text": "Output", "color": "#bfdbfe"},
+    ]
+    edges = [
+        {"id": "e1", "from": "n1", "to": "n2", "label": "flow"},
+        {"id": "e2", "from": "n2", "to": "n3", "label": "result"},
+    ]
+
+    try:
+        schema_prompt = (
+            "Return ONLY JSON with keys nodes and edges. "
+            "nodes: array of {id,type,x,y,width,height,text,color}. "
+            "edges: array of {id,from,to,label}. "
+            "Constraints: 4-12 nodes, non-overlapping layout, x/y within 40..1100/700, "
+            "width 140..320, height 70..130, ids unique."
+        )
+        llm_raw = await openrouter_generate(
+            prompt=f"{schema_prompt}\n\nUser request:\n{prompt}",
+            system_prompt="You are a technical diagram planner. Output strict JSON only.",
+            temperature=0.15,
+            max_tokens=2200,
+        )
+        cleaned = llm_raw.strip()
+        if "```" in cleaned:
+            cleaned = cleaned.replace("```json", "").replace("```", "").strip()
+
+        parsed = json.loads(cleaned)
+        parsed_nodes = parsed.get("nodes") if isinstance(parsed, dict) else None
+        parsed_edges = parsed.get("edges") if isinstance(parsed, dict) else None
+        if isinstance(parsed_nodes, list) and 4 <= len(parsed_nodes) <= 12 and isinstance(parsed_edges, list):
+            nodes = []
+            for idx, n in enumerate(parsed_nodes):
+                if not isinstance(n, dict):
+                    continue
+                node_id = str(n.get("id") or f"n{idx + 1}")
+                nodes.append(
+                    {
+                        "id": node_id,
+                        "type": str(n.get("type") or "process"),
+                        "x": int(max(40, min(1100, n.get("x", 120 + idx * 150)))),
+                        "y": int(max(40, min(700, n.get("y", 120)))),
+                        "width": int(max(140, min(320, n.get("width", 220)))),
+                        "height": int(max(70, min(130, n.get("height", 90)))),
+                        "text": str(n.get("text") or f"Node {idx + 1}")[:120],
+                        "color": str(n.get("color") or "#ffffff"),
+                    }
+                )
+
+            node_ids = {n["id"] for n in nodes}
+            edges = []
+            for idx, e in enumerate(parsed_edges):
+                if not isinstance(e, dict):
+                    continue
+                src = str(e.get("from") or "")
+                dst = str(e.get("to") or "")
+                if src in node_ids and dst in node_ids and src != dst:
+                    edges.append(
+                        {
+                            "id": str(e.get("id") or f"e{idx + 1}"),
+                            "from": src,
+                            "to": dst,
+                            "label": str(e.get("label") or ""),
+                        }
+                    )
+            if not edges and len(nodes) > 1:
+                edges = [
+                    {"id": f"e{i}", "from": nodes[i - 1]["id"], "to": nodes[i]["id"], "label": "flow"}
+                    for i in range(1, len(nodes))
+                ]
+    except Exception as exc:
+        logger.warning("Tier B graph generation fell back to default graph: %s", exc)
+
+    svg = _graph_to_svg(nodes, edges)
+    drawio_xml = _graph_to_drawio_xml(nodes, edges)
+
     return {
         "type": "tier_b",
         "job_id": job_id,
-        "nodes": [
-            {"id": "n1", "type": "input", "x": 120, "y": 120, "width": 220, "height": 90, "text": "Input Data", "color": "#ffffff"},
-            {"id": "n2", "type": "process", "x": 430, "y": 120, "width": 260, "height": 90, "text": "Model / Process", "color": "#d9f99d"},
-            {"id": "n3", "type": "output", "x": 760, "y": 120, "width": 220, "height": 90, "text": "Output", "color": "#bfdbfe"},
-        ],
-        "edges": [
-            {"id": "e1", "from": "n1", "to": "n2", "label": "flow"},
-            {"id": "e2", "from": "n2", "to": "n3", "label": "result"},
-        ],
+        "nodes": nodes,
+        "edges": edges,
+        "svg": svg,
+        "drawio_xml": drawio_xml,
     }
+
+
+def _graph_to_svg(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str:
+    width = 1300
+    height = 820
+    by_id = {n["id"]: n for n in nodes if isinstance(n, dict) and n.get("id")}
+    parts: list[str] = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}'>",
+        f"<rect x='0' y='0' width='{width}' height='{height}' fill='#ffffff'/>",
+        "<rect x='20' y='20' width='1260' height='780' fill='#f8fafc' stroke='#1f2937' stroke-width='2' rx='12' ry='12'/>",
+    ]
+
+    for e in edges:
+        src = by_id.get(e.get("from"))
+        dst = by_id.get(e.get("to"))
+        if not src or not dst:
+            continue
+
+        x1 = src["x"] + src["width"]
+        y1 = src["y"] + src["height"] / 2
+        x2 = dst["x"]
+        y2 = dst["y"] + dst["height"] / 2
+        parts.append(f"<line x1='{x1}' y1='{y1}' x2='{x2}' y2='{y2}' stroke='#334155' stroke-width='2'/>")
+        parts.append(
+            f"<polygon points='{x2},{y2} {x2 - 10},{y2 - 6} {x2 - 10},{y2 + 6}' fill='#334155' stroke='#334155'/>"
+        )
+        label = str(e.get("label") or "")
+        if label:
+            lx = (x1 + x2) / 2
+            ly = (y1 + y2) / 2 - 6
+            parts.append(
+                f"<text x='{lx}' y='{ly}' fill='#1e293b' font-size='11' font-family='Helvetica, Arial, sans-serif' text-anchor='middle'>{label}</text>"
+            )
+
+    for n in nodes:
+        x = int(n.get("x", 0))
+        y = int(n.get("y", 0))
+        w = int(n.get("width", 220))
+        h = int(n.get("height", 90))
+        fill = str(n.get("color") or "#ffffff")
+        text = str(n.get("text") or "")
+        parts.append(f"<rect x='{x + 4}' y='{y + 4}' width='{w}' height='{h}' fill='#000000' opacity='0.08' rx='10' ry='10'/>")
+        parts.append(f"<rect x='{x}' y='{y}' width='{w}' height='{h}' fill='{fill}' stroke='#0f172a' stroke-width='2' rx='10' ry='10'/>")
+        parts.append(
+            f"<text x='{x + (w / 2)}' y='{y + (h / 2)}' fill='#0f172a' font-size='13' font-family='Helvetica, Arial, sans-serif' text-anchor='middle' font-weight='bold'>{text}</text>"
+        )
+
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _graph_to_drawio_xml(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> str:
+    cells: list[str] = [
+        '<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1000" math="0" shadow="0">',
+        "<root>",
+        '<mxCell id="0"/>',
+        '<mxCell id="1" parent="0"/>',
+    ]
+
+    for n in nodes:
+        node_id = str(n.get("id"))
+        label = str(n.get("text") or "")
+        x = int(n.get("x", 0))
+        y = int(n.get("y", 0))
+        w = int(n.get("width", 220))
+        h = int(n.get("height", 90))
+        fill = str(n.get("color") or "#ffffff").lstrip("#")
+        style = f"rounded=1;whiteSpace=wrap;html=1;fillColor=%23{fill};strokeColor=%230f172a;strokeWidth=2;"
+        cells.append(
+            f'<mxCell id="{node_id}" value="{label}" style="{style}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>'
+        )
+
+    for idx, e in enumerate(edges):
+        edge_id = str(e.get("id") or f"e{idx + 1}")
+        src = str(e.get("from") or "")
+        dst = str(e.get("to") or "")
+        if not src or not dst:
+            continue
+        label = str(e.get("label") or "")
+        cells.append(
+            f'<mxCell id="{edge_id}" value="{label}" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="{src}" target="{dst}"><mxGeometry relative="1" as="geometry"/></mxCell>'
+        )
+
+    cells.append("</root></mxGraphModel>")
+    return "".join(cells)
 
 
 def job_to_response(job: ImageJob) -> dict[str, Any]:
