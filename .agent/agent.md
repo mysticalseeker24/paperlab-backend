@@ -1,5 +1,21 @@
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: Playground tools DB-backed integration testing.
+
+#### What This Session Did
+- Added sqlite-backed integration test module `tests/test_playground_tools_db_integration.py`.
+- Test provisions temporary async sqlite DB, creates schema from `Base.metadata`, seeds staged session/source/chunk rows, and exercises:
+  - `POST /api/playground/tools/source-stats`
+  - `GET /api/playground/tools/runs/{session_id}/{run_id}`
+  - `GET /api/playground/tools/runs/{session_id}`
+- Validated that tool-run persistence path works against a real DB-backed flow (not only mocked services).
+
+#### Validation
+- Compile check passed for new DB integration test module.
+- Full playground tools suite passed: `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api tests.test_playground_tools_db_integration -v` (12/12 passing).
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: Playground tools endpoint test coverage.
 
 #### What This Session Did

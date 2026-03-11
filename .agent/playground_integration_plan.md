@@ -136,6 +136,16 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api -v`
   - result: 11 tests passing.
 
+### Slice 8 DB Integration Test Progress (COMPLETED: 2026-03-11)
+- Added DB-backed integration test:
+  - `tests/test_playground_tools_db_integration.py`
+- Test uses temporary sqlite + async SQLAlchemy session override and validates:
+  - `POST /api/playground/tools/source-stats` real persistence path
+  - run-history retrieval endpoints (`/tools/runs/{session_id}` and `/tools/runs/{session_id}/{run_id}`)
+- Validated full tools test bundle:
+  - `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api tests.test_playground_tools_db_integration -v`
+  - result: 12 tests passing.
+
 6. Config and docs
 - Merge only required env keys into `.env.example`.
 - Keep `.agent/context.md` synced across frontend/backend at every milestone.
