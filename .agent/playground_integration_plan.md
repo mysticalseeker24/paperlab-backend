@@ -52,6 +52,21 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - `GET /api/playground/sessions/{session_id}/sources`
 - Existing image and pipeline endpoints remain unchanged.
 
+### Slice 3 Expansion (PARTIAL+: 2026-03-11)
+- Added staged persistence tables:
+  - `playground_chunks`
+  - `playground_chat_messages`
+  - `playground_readiness_checks`
+- Added staged services:
+  - `app/services/playground_chat.py`
+  - `app/services/playground_readiness.py`
+- Expanded isolated playground router with:
+  - `POST /api/playground/sessions/{session_id}/sources/{source_id}/index`
+  - `POST /api/playground/sessions/{session_id}/chat`
+  - `GET /api/playground/sessions/{session_id}/chat`
+  - `POST /api/playground/sessions/{session_id}/readiness/evaluate`
+  - `GET /api/playground/sessions/{session_id}/readiness`
+
 4. Providers and integrations
 - Evaluate providers in `playground_snapshot/app/providers/*`.
 - Keep current OpenRouter + Atlas provider contract unless explicit expansion is approved.

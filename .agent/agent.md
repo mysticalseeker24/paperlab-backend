@@ -22,15 +22,18 @@
 - Completed Slice 1 contract migration by introducing `app/schemas/` with staged playground request/response contracts (`chat`, `session`, `source`, `tool_run`, `readiness`) while preserving existing `app/models/schemas.py` and image-job contracts.
 - Completed Slice 2 partial non-breaking integration by adding utility services (`app/services/playground_chunking.py`, `app/services/playground_pdf_parser.py`, `app/services/playground_pdf_access.py`) and isolated entry router (`app/api/routers/playground.py`) wired into `app/main.py`.
 - Completed Slice 3 partial persistence integration by adding staged DB-backed playground models (`PlaygroundSession`, `PlaygroundSource`) in `app/db/models.py`, plus persistence service `app/services/playground_store.py` and isolated session/source API endpoints under `/api/playground/sessions*`.
+- Expanded Slice 3 by adding staged chunk/chat/readiness persistence models (`PlaygroundChunk`, `PlaygroundChatMessage`, `PlaygroundReadinessCheck`) and isolated endpoints for source indexing, grounded chat, chat history, and readiness evaluation.
 
 #### Validation
 - Compile check passed for new schema modules via project venv: `.venv\\Scripts\\python.exe -m py_compile app\\schemas\\*.py`.
 - Compile check passed for Slice 2 modules and router wiring: `.venv\\Scripts\\python.exe -m py_compile app\\services\\playground_*.py app\\api\\routers\\playground.py app\\main.py`.
 - Compile check passed for Slice 3 persistence modules: `.venv\\Scripts\\python.exe -m py_compile app\\db\\models.py app\\services\\playground_store.py app\\api\\routers\\playground.py app\\main.py`.
+- Compile check passed for Slice 3 expanded modules: `.venv\\Scripts\\python.exe -m py_compile app\\db\\models.py app\\services\\playground_chat.py app\\services\\playground_readiness.py app\\api\\routers\\playground.py app\\services\\playground_store.py app\\main.py`.
 
 #### Next Steps
 - Continue Slice 2 by adapting agent/service dependencies that currently require playground-specific DB models (`Playground*`) before enabling full chat/retrieval endpoints.
 - Next target: introduce playground chunk/chat/retrieval persistence tables + migrations and then enable full chat/retrieval/readiness APIs behind the same isolated `/api/playground/*` prefix.
+- Next target: add Alembic migration for staged playground tables, then integrate discovery/tool providers (`openalex`, `crossref`, `semantic_scholar`, `arxiv`) behind `/api/playground/tools` and `/api/playground/sources/search`.
 
 ## Session Log (Newest First)
 

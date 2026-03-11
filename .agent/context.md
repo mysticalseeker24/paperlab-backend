@@ -25,6 +25,7 @@ Additionally, `.agent/agent.md` must follow a prepend-only session log policy: e
 - **Playground Slice 1 (Contracts) Integrated**: Added staged playground API schema package under `app/schemas/` (`chat`, `session`, `source`, `tool_run`, `readiness`) without replacing existing pipeline/image contracts.
 - **Playground Slice 2 (Utilities + Entry Router) Partial**: Added staged utility services (`playground_chunking`, `playground_pdf_parser`, `playground_pdf_access`) and isolated preview endpoints under `/api/playground/*` without modifying existing image/pipeline route behavior.
 - **Playground Slice 3 (Persistence + Session/Source APIs) Partial**: Added staged DB-backed playground models (`playground_sessions`, `playground_sources`) plus isolated CRUD endpoints under `/api/playground/sessions*` while preserving existing backend endpoints.
+- **Playground Slice 3 (Chat/Chunk/Readiness) Expanded**: Added staged chunk/chat/readiness persistence (`playground_chunks`, `playground_chat_messages`, `playground_readiness_checks`) and isolated endpoints for source indexing, grounded chat history, and readiness scoring under `/api/playground/*`.
 - **Local Backend Port Convention**: Use `8001` as the default and canonical local API port.
 - **Local Backend Environment**: 🚨 ALWAYS use a Python virtual environment (`.venv` or `venv`) when running the FastAPI backend locally to prevent dependency pollution.
 - **Frontend Package Manager**: 🚨 ALWAYS use `npm` (e.g., `npm install`, `npm run dev`) for managing frontend dependencies. Do not use `pnpm` or `yarn`.

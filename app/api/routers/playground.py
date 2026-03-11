@@ -11,6 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db_session
 from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, StageUpdate
 from app.schemas.source import SourceAddRequest, SourceResponse
+from app.schemas.chat import ChatMessageResponse, ChatSendRequest
+from app.schemas.readiness import ReadinessOverview
+from app.services.playground_chat import chat_with_sources, get_chat_history, rebuild_source_chunks
+from app.services.playground_readiness import evaluate_readiness, get_readiness
 from app.services.playground_store import (
     add_source,
     create_session,
@@ -112,3 +116,56 @@ async def playground_list_sources(session_id: str, session: DBSession):
     if not row:
         raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
     return await list_sources(session, session_id)
+
+
+@router.post("/sessions/{session_id}/sources/{source_id}/index")
+async def playground_index_source_chunks(session_id: str, source_id: str, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+
+    source_rows = await list_sources(session, session_id)
+    source = next((src for src in source_rows if str(src.id) == source_id), None)
+    if source is None:
+        raise HTTPException(status_code=404, detail=f"Playground source not found: {source_id}")
+
+    # Reload ORM row for mutating operations.
+    from app.db.models import PlaygroundSource
+    source_orm = await session.get(PlaygroundSource, source_id)
+    if source_orm is None:
+        raise HTTPException(status_code=404, detail=f"Playground source not found: {source_id}")
+
+    chunk_count = await rebuild_source_chunks(session, source_orm)
+    return {"source_id": source_id, "chunk_count": chunk_count}
+
+
+@router.post("/sessions/{session_id}/chat", response_model=ChatMessageResponse)
+async def playground_chat(session_id: str, request: ChatSendRequest, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await chat_with_sources(session, session_id, request.message)
+
+
+@router.get("/sessions/{session_id}/chat", response_model=list[ChatMessageResponse])
+async def playground_chat_history(session_id: str, session: DBSession, limit: int = Query(default=100, ge=1, le=300)):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await get_chat_history(session, session_id, limit=limit)
+
+
+@router.post("/sessions/{session_id}/readiness/evaluate", response_model=ReadinessOverview)
+async def playground_readiness_evaluate(session_id: str, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await evaluate_readiness(session, session_id)
+
+
+@router.get("/sessions/{session_id}/readiness", response_model=ReadinessOverview)
+async def playground_readiness_get(session_id: str, session: DBSession):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+    return await get_readiness(session, session_id)
