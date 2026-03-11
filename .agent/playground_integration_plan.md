@@ -15,9 +15,10 @@ Integrate contributor work from `origin/feature/playground` into the current bac
 Use staged migration from snapshot into current architecture. Do not directly merge unrelated histories into `main`.
 
 ## Migration Slices
-1. Contracts and schemas
-- Compare `playground_snapshot/app/models/*`, `playground_snapshot/app/schemas/*`
-- Integrate compatible request/response contracts into current models.
+1. Contracts and schemas (COMPLETED: 2026-03-11)
+- Compared `playground_snapshot/app/schemas/*` and staged them into live backend as `app/schemas/*`.
+- Added modules: `chat.py`, `session.py`, `source.py`, `tool_run.py`, `readiness.py` + package `__init__.py`.
+- Preserved existing pipeline/image contracts (`app/models/schemas.py`, `app/models/image_jobs.py`) to avoid regressions.
 
 2. Services and agent logic
 - Port reusable logic from `playground_snapshot/app/services/*` and `playground_snapshot/app/agents/*`.

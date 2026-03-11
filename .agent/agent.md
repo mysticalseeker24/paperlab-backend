@@ -19,9 +19,13 @@
 - Created integration work branch `integration/playground-restructure` from `origin/main` to prevent direct merge chaos.
 - Imported the full `origin/feature/playground` tree into `playground_snapshot/` (namespaced snapshot) so no contributor code is lost while preserving current backend runtime paths.
 - Committed the integration bootstrap checkpoint on `integration/playground-restructure` as `6d853ef` (`chore: bootstrap lossless playground integration workspace`).
+- Completed Slice 1 contract migration by introducing `app/schemas/` with staged playground request/response contracts (`chat`, `session`, `source`, `tool_run`, `readiness`) while preserving existing `app/models/schemas.py` and image-job contracts.
+
+#### Validation
+- Compile check passed for new schema modules via project venv: `.venv\\Scripts\\python.exe -m py_compile app\\schemas\\*.py`.
 
 #### Next Steps
-- Perform staged migration from `playground_snapshot/` into current backend architecture in slices (schemas/services/routes/providers/migrations), with validation after each slice.
+- Start Slice 2 service/agent adaptation from `playground_snapshot/app/services` and `playground_snapshot/app/agents` with non-breaking route wiring.
 
 ## Session Log (Newest First)
 
