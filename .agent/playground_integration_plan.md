@@ -71,9 +71,31 @@ Use staged migration from snapshot into current architecture. Do not directly me
 - Evaluate providers in `playground_snapshot/app/providers/*`.
 - Keep current OpenRouter + Atlas provider contract unless explicit expansion is approved.
 
+### Slice 4 Progress (PARTIAL+: 2026-03-11)
+- Added staged provider-backed discovery service:
+  - `app/services/playground_discovery.py`
+- Added isolated discovery endpoint:
+  - `POST /api/playground/sessions/{session_id}/sources/search`
+- Integrated async federated search across:
+  - `openalex`
+  - `semantic_scholar`
+  - `crossref`
+  - `arxiv`
+- Added dedupe/sort logic (doi/title similarity) and relevance fallback scoring.
+
 5. Database and migrations
 - Do not overwrite current Alembic history.
 - Create forward migrations from current head for any adopted playground schema pieces.
+
+### Slice 5 Migration Progress (PARTIAL: 2026-03-11)
+- Added forward Alembic revision from current head:
+  - `alembic/versions/20260311_03_playground_staged_tables.py`
+- Migration creates staged playground persistence tables:
+  - `playground_sessions`
+  - `playground_sources`
+  - `playground_chunks`
+  - `playground_chat_messages`
+  - `playground_readiness_checks`
 
 6. Config and docs
 - Merge only required env keys into `.env.example`.
