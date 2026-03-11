@@ -38,3 +38,36 @@ To build a clean, production-ready backend for PaperLab that handles deep AI pro
 *   **Prompt Grounding**: Image jobs can ingest optional PDF payloads and enrich broad user prompts with extracted paper context before generation.
 *   **Tier A Efficiency Controls**: Atlas generation uses bounded 1-6 image output, adaptive polling with fewer status calls, and result normalization into `image_url` + `image_urls`.
 *   **Tier B Diagram Path**: Tier B uses OpenRouter to plan node-edge graph JSON, then synthesizes deterministic SVG and draw.io XML payloads so users can both comment-edit and manually edit in tools like diagrams.net.
+
+## 7. Research Playground Service Architecture (Integrated)
+**API Namespace**: `/api/playground/*`
+
+The playground stack is now a first-class isolated vertical that coexists with image and pipeline APIs.
+
+- **Session Layer**
+	- `POST /api/playground/sessions`
+	- `GET /api/playground/sessions`
+	- `GET/PATCH /api/playground/sessions/{session_id}`
+	- `PATCH /api/playground/sessions/{session_id}/stage`
+- **Source & Discovery Layer**
+	- Session scoped: `POST/GET /api/playground/sessions/{session_id}/sources`
+	- Search: `POST /api/playground/sessions/{session_id}/sources/search`
+	- Reference-compatible utility: `POST /api/playground/sources/search`
+	- PDF helpers: `GET /api/playground/sources/pdf-resolve`, `GET /api/playground/sources/pdf-proxy`, `POST /api/playground/sessions/{session_id}/sources/upload`
+- **Chat & Readiness Layer**
+	- Chat: `POST/GET /api/playground/sessions/{session_id}/chat`
+	- Readiness: `POST /api/playground/sessions/{session_id}/readiness/evaluate`, `GET /api/playground/sessions/{session_id}/readiness`
+- **Tools Layer**
+	- `GET /api/playground/tools`
+	- `POST /api/playground/tools/{tool_id}`
+	- `GET /api/playground/tools/runs/{session_id}`
+	- `GET /api/playground/tools/runs/{session_id}/{run_id}`
+
+**Persistence and Migration Notes**
+- Staged tables were introduced in `20260311_03` and tool run persistence in `20260311_04`.
+- `20260312_05_playground_schema_alignment.py` reconciles staged migration-era shapes with current ORM fields to prevent runtime drift.
+
+**Postgres/Neon Reliability Notes**
+- Playground IDs/FKs now use UUID-compatible mappings in ORM for Postgres and string fallback for SQLite.
+- Source insertion path now flushes source rows before chunk writes to satisfy FK ordering constraints under async transaction flush.
+- Discovery providers are federated (OpenAlex, Semantic Scholar, Crossref, arXiv) with resilient fallback behavior if one provider is rate limited.

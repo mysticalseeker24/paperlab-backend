@@ -85,7 +85,15 @@ async def chat_with_sources(session: AsyncSession, session_id: str, message: str
             }
         )
 
-    context_block = "\n\n---\n\n".join(context_lines) if context_lines else "No indexed source chunks found."
+    if context_lines:
+        context_block = "\n\n---\n\n".join(context_lines)
+    else:
+        source_fallback: list[str] = []
+        for idx, src in enumerate(session_sources[:6], start=1):
+            abstract = (src.abstract or "").strip()
+            snippet = abstract[:700] if abstract else "No abstract available."
+            source_fallback.append(f"[Source {idx}] {src.title}\n{snippet}")
+        context_block = "\n\n---\n\n".join(source_fallback) if source_fallback else "No sources found in this session."
 
     prompt = (
         "You are PaperLab's research playground assistant.\n"

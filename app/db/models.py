@@ -3,7 +3,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
@@ -11,6 +11,7 @@ from app.db.base import Base
 
 
 JSON_TYPE = JSONB().with_variant(JSON, "sqlite")
+UUID_STR_TYPE = PG_UUID(as_uuid=False).with_variant(String(64), "sqlite")
 
 
 class User(Base):
@@ -166,7 +167,7 @@ class PlaygroundSession(Base):
 
     __tablename__ = "playground_sessions"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True, default="default-user")
     project_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False, default="Untitled Session")
@@ -183,8 +184,8 @@ class PlaygroundSource(Base):
 
     __tablename__ = "playground_sources"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
     external_id: Mapped[str] = mapped_column(String(512), nullable=False)
     provider: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     doi: Mapped[str | None] = mapped_column(String(512), nullable=True)
@@ -208,9 +209,9 @@ class PlaygroundChunk(Base):
 
     __tablename__ = "playground_chunks"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
-    source_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sources.id", ondelete="CASCADE"), index=True)
-    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
+    source_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sources.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     section: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -223,8 +224,8 @@ class PlaygroundChatMessage(Base):
 
     __tablename__ = "playground_chat_messages"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     citations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON_TYPE, nullable=True)
@@ -238,8 +239,8 @@ class PlaygroundReadinessCheck(Base):
 
     __tablename__ = "playground_readiness_checks"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
     check_key: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     label: Mapped[str] = mapped_column(Text, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -253,8 +254,8 @@ class PlaygroundToolRun(Base):
 
     __tablename__ = "playground_tool_runs"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
+    id: Mapped[str] = mapped_column(UUID_STR_TYPE, primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(UUID_STR_TYPE, ForeignKey("playground_sessions.id", ondelete="CASCADE"), index=True)
     tool_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="completed", index=True)
     result_payload: Mapped[dict[str, Any] | None] = mapped_column(JSON_TYPE, nullable=True)

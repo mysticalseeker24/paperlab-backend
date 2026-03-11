@@ -118,3 +118,11 @@ ARQ_REDIS_HOST = os.getenv("ARQ_REDIS_HOST", "127.0.0.1")
 ARQ_REDIS_PORT = int(os.getenv("ARQ_REDIS_PORT", "6379"))
 ARQ_REDIS_DATABASE = int(os.getenv("ARQ_REDIS_DATABASE", "0"))
 ARQ_REDIS_PASSWORD = os.getenv("ARQ_REDIS_PASSWORD", "")
+
+# ──────────────────────────────────────────────────────
+#  LITERATURE PROVIDER SETTINGS (PLAYGROUND)
+# ──────────────────────────────────────────────────────
+OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "")
+OPENALEX_EMAIL = os.getenv("OPENALEX_EMAIL", "")
+SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "")
+CROSSREF_EMAIL = os.getenv("CROSSREF_EMAIL", "")

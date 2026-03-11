@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import PlaygroundSession, PlaygroundSource
+from app.db.models import PlaygroundChunk, PlaygroundSession, PlaygroundSource
 from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, StageUpdate
 from app.schemas.source import SourceAddRequest, SourceResponse
+from app.services.playground_chunking import chunk_text
 
 
 async def create_session(session: AsyncSession, payload: SessionCreate) -> SessionResponse:
     row = PlaygroundSession(
+        id=str(uuid.uuid4()),
         user_id=payload.user_id,
         project_id=payload.project_id,
         title=payload.title,
@@ -19,6 +23,11 @@ async def create_session(session: AsyncSession, payload: SessionCreate) -> Sessi
         stage="ideate",
     )
     session.add(row)
+    await session.flush()
+    if not row.id:
+        row.id = str(uuid.uuid4())
+        await session.flush()
+    await session.flush()
     await session.commit()
     await session.refresh(row)
     return await session_to_response(session, row)
@@ -67,7 +76,19 @@ async def update_stage(session: AsyncSession, row: PlaygroundSession, payload: S
 
 
 async def add_source(session: AsyncSession, session_id: str, payload: SourceAddRequest) -> SourceResponse:
+    existing = (
+        await session.execute(
+            select(PlaygroundSource).where(
+                PlaygroundSource.session_id == session_id,
+                PlaygroundSource.external_id == payload.external_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return SourceResponse.model_validate(existing)
+
     row = PlaygroundSource(
+        id=str(uuid.uuid4()),
         session_id=session_id,
         external_id=payload.external_id,
         provider=payload.provider,
@@ -83,6 +104,32 @@ async def add_source(session: AsyncSession, session_id: str, payload: SourceAddR
         open_access_url=payload.open_access_url,
     )
     session.add(row)
+    await session.flush()
+
+    # Prime retrieval context for chat immediately from metadata when full PDF text is unavailable.
+    text_parts: list[str] = []
+    if payload.title:
+        text_parts.append(f"Title: {payload.title}")
+    if payload.abstract:
+        text_parts.append(f"Abstract: {payload.abstract}")
+
+    combined = "\n\n".join(text_parts).strip()
+    if combined:
+        chunks = chunk_text(combined, max_tokens=420, overlap_tokens=60)
+        if not chunks:
+            chunks = [{"chunk_index": 0, "content": combined, "section": None, "token_count": 0}]
+        for chunk in chunks:
+            session.add(
+                PlaygroundChunk(
+                    source_id=row.id,
+                    session_id=session_id,
+                    chunk_index=chunk.get("chunk_index", 0),
+                    content=chunk.get("content", ""),
+                    section=chunk.get("section"),
+                    token_count=chunk.get("token_count", 0),
+                )
+            )
+
     await session.commit()
     await session.refresh(row)
     return SourceResponse.model_validate(row)

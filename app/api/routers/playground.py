@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +18,8 @@ from app.schemas.readiness import ReadinessOverview
 from app.schemas.tool_run import ToolRunRequest, ToolRunResponse
 from app.services.playground_chat import chat_with_sources, get_chat_history, rebuild_source_chunks
 from app.services.playground_discovery import search_sources
+from app.services.playground_pdf_access import fetch_pdf_bytes, resolve_pdf_url
+from app.services.playground_pdf_parser import parse_pdf
 from app.services.playground_readiness import evaluate_readiness, get_readiness
 from app.services.playground_tools import (
     execute_tool_run,
@@ -46,6 +50,11 @@ class ChunkPreviewRequest(BaseModel):
 
 
 DBSession = Annotated[AsyncSession, Depends(get_db_session)]
+
+
+def _safe_filename(name: str) -> str:
+    cleaned = "".join(c for c in name if c.isalnum() or c in "._- ").strip()
+    return cleaned or "paper.pdf"
 
 
 @router.get("/health")
@@ -134,6 +143,37 @@ async def playground_search_sources(session_id: str, request: SourceSearchReques
     return await search_sources(request)
 
 
+@router.post("/sources/search", response_model=SearchResponse)
+async def playground_search_sources_global(request: SourceSearchRequest):
+    """Reference-compatible source search route without session binding."""
+    return await search_sources(request)
+
+
+@router.get("/sources/pdf-resolve")
+async def playground_resolve_pdf(url: str | None = Query(default=None), doi: str | None = Query(default=None)):
+    resolved = await resolve_pdf_url(url, doi)
+    return {"resolved_url": resolved, "found": bool(resolved)}
+
+
+@router.get("/sources/pdf-proxy")
+async def playground_pdf_proxy(url: str | None = Query(default=None), doi: str | None = Query(default=None)):
+    resolved = await resolve_pdf_url(url, doi)
+    if not resolved:
+        raise HTTPException(status_code=404, detail="No embeddable PDF URL found")
+
+    try:
+        payload, final_url = await fetch_pdf_bytes(resolved)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Unable to fetch PDF: {exc}")
+
+    headers = {
+        "Content-Disposition": f'inline; filename="{_safe_filename(Path(final_url).name or "paper.pdf")}"',
+        "Cache-Control": "public, max-age=3600",
+        "X-Resolved-Pdf-Url": final_url,
+    }
+    return Response(content=payload, media_type="application/pdf", headers=headers)
+
+
 @router.post("/sessions/{session_id}/sources/{source_id}/index")
 async def playground_index_source_chunks(session_id: str, source_id: str, session: DBSession):
     row = await get_session(session, session_id)
@@ -153,6 +193,55 @@ async def playground_index_source_chunks(session_id: str, source_id: str, sessio
 
     chunk_count = await rebuild_source_chunks(session, source_orm)
     return {"source_id": source_id, "chunk_count": chunk_count}
+
+
+@router.post("/sessions/{session_id}/sources/upload", response_model=SourceResponse)
+async def playground_upload_source_pdf(session_id: str, session: DBSession, file: UploadFile = File(...)):
+    row = await get_session(session, session_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Playground session not found: {session_id}")
+
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are accepted")
+
+    from app.config import OUTPUT_DIR
+    from app.db.models import PlaygroundSource
+
+    upload_dir = OUTPUT_DIR / "playground_uploads" / session_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = _safe_filename(file.filename)
+    file_path = upload_dir / safe_name
+
+    content = await file.read()
+    file_path.write_bytes(content)
+
+    try:
+        parsed = parse_pdf(str(file_path))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to parse PDF: {exc}")
+
+    source = PlaygroundSource(
+        session_id=session_id,
+        external_id=f"upload:{safe_name}",
+        provider="upload",
+        title=parsed.title or file.filename,
+        authors=parsed.authors,
+        abstract=parsed.abstract,
+        is_uploaded=True,
+        file_path=str(file_path),
+        open_access_url=None,
+    )
+    session.add(source)
+    await session.commit()
+    await session.refresh(source)
+
+    try:
+        await rebuild_source_chunks(session, source)
+    except Exception:
+        # Upload should still succeed even if indexing fails.
+        pass
+
+    return SourceResponse.model_validate(source)
 
 
 @router.post("/sessions/{session_id}/chat", response_model=ChatMessageResponse)

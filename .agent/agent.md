@@ -1,3 +1,33 @@
+### Session: 2026-03-12 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
+**Scope**: Playground runtime stabilization, schema alignment, and documentation refresh.
+
+#### What This Session Did
+- Reproduced live playground service failures end-to-end (`sessions -> search -> add source -> chat -> readiness`) against running backend.
+- Fixed DB/runtime breakages discovered in production flow:
+  - added migration `20260312_05_playground_schema_alignment.py` to align staged playground table shape with current ORM/service fields,
+  - aligned playground ORM UUID typing for Postgres compatibility in `app/db/models.py`,
+  - fixed source/chunk write ordering and FK safety in `app/services/playground_store.py` (source flush before chunk inserts, explicit UUID assignment),
+  - hardened chat grounding fallback path in `app/services/playground_chat.py`.
+- Added reference-compatible playground utility routes:
+  - `POST /api/playground/sources/search`
+  - `GET /api/playground/sources/pdf-resolve`
+  - `GET /api/playground/sources/pdf-proxy`
+  - `POST /api/playground/sessions/{session_id}/sources/upload`
+- Added literature-provider env/config support (`OPENALEX_API_KEY`, `OPENALEX_EMAIL`, `SEMANTIC_SCHOLAR_API_KEY`, `CROSSREF_EMAIL`) and wired request headers for provider APIs.
+- Updated `.env` to merged reference-style playground configuration while preserving active OpenRouter/Atlas model settings.
+- Refreshed `.agent` architecture/implementation docs and repo READMEs (backend + frontend) to reflect the new stable playground surface.
+
+#### Validation
+- Verified `alembic upgrade head` ran through `20260312_05` successfully.
+- Verified backend health endpoint responded healthy after restart.
+- Verified live playground flow succeeded after fixes:
+  - create session,
+  - search term `memory`,
+  - add source,
+  - chat response grounded in source context,
+  - readiness evaluation response.
+
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
 **Scope**: Final snapshot removal and merge-to-main execution.

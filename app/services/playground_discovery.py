@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from app.config import CROSSREF_EMAIL, OPENALEX_API_KEY, OPENALEX_EMAIL, SEMANTIC_SCHOLAR_API_KEY
 from app.schemas.source import PaperSearchResult, SearchResponse, SourceSearchRequest
 
 
@@ -75,8 +76,14 @@ async def _search_openalex(query: str, limit: int, year_from: int | None, year_t
     if filters:
         params["filter"] = ",".join(filters)
 
+    headers: dict[str, str] = {"Accept": "application/json"}
+    if OPENALEX_API_KEY:
+        headers["api_key"] = OPENALEX_API_KEY
+    if OPENALEX_EMAIL:
+        headers["User-Agent"] = f"mailto:{OPENALEX_EMAIL}"
+
     async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get("https://api.openalex.org/works", params=params)
+        resp = await client.get("https://api.openalex.org/works", params=params, headers=headers)
         resp.raise_for_status()
         data = resp.json().get("results", [])
 
@@ -127,8 +134,12 @@ async def _search_semantic_scholar(query: str, limit: int, year_from: int | None
     if year_from or year_to:
         params["year"] = f"{year_from or ''}-{year_to or ''}"
 
+    headers = {"Accept": "application/json"}
+    if SEMANTIC_SCHOLAR_API_KEY:
+        headers["x-api-key"] = SEMANTIC_SCHOLAR_API_KEY
+
     async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get("https://api.semanticscholar.org/graph/v1/paper/search", params=params)
+        resp = await client.get("https://api.semanticscholar.org/graph/v1/paper/search", params=params, headers=headers)
         resp.raise_for_status()
         data = resp.json().get("data", [])
 
@@ -171,8 +182,12 @@ async def _search_crossref(query: str, limit: int, year_from: int | None, year_t
     if filters:
         params["filter"] = ",".join(filters)
 
+    headers = {"Accept": "application/json"}
+    if CROSSREF_EMAIL:
+        headers["User-Agent"] = f"mailto:{CROSSREF_EMAIL}"
+
     async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.get("https://api.crossref.org/works", params=params)
+        resp = await client.get("https://api.crossref.org/works", params=params, headers=headers)
         resp.raise_for_status()
         items = (resp.json().get("message") or {}).get("items", [])
 

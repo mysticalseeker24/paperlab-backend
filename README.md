@@ -13,6 +13,7 @@ Repository: `https://github.com/mysticalseeker24/paperlab-backend`
   - Tier B: editable node-edge technical diagram generation with SVG and draw.io XML.
 - Neon-ready relational schema baseline (B0), including `pgvector` extension setup.
 - ARQ/Redis background worker execution with inline fallback when Redis is unavailable.
+- Isolated Research Playground APIs under `/api/playground/*` for session-scoped discovery, source ingestion, grounded chat, readiness checks, and tool run history.
 
 ## Current Runtime Architecture
 
@@ -138,6 +139,12 @@ Copy `.env.example` to `.env` and tune values as needed.
 - `DATABASE_URL` (fallback if pooled/direct are not set)
 - `AUTO_CREATE_IMAGE_JOBS_TABLE` (`true`/`false` dev bootstrap)
 
+### Literature discovery providers (playground)
+- `OPENALEX_API_KEY`
+- `OPENALEX_EMAIL`
+- `SEMANTIC_SCHOLAR_API_KEY`
+- `CROSSREF_EMAIL`
+
 Note: backend normalizes `postgres://` and `postgresql://` URLs to async SQLAlchemy form and maps/removes libpq-only params (`sslmode`, `channel_binding`) for asyncpg compatibility.
 
 ### ARQ/Redis
@@ -195,6 +202,45 @@ Alembic is configured to prefer `DATABASE_URL_DIRECT`, then fallback to `DATABAS
 - `POST /api/images/generate`
 - `GET /api/jobs/{job_id}`
 - `PATCH /api/images/diagrams/{job_id}`
+
+### Research Playground
+- Utility:
+  - `GET /api/playground/health`
+  - `POST /api/playground/chunk-preview`
+  - `POST /api/playground/sources/search`
+  - `GET /api/playground/sources/pdf-resolve`
+  - `GET /api/playground/sources/pdf-proxy`
+- Session:
+  - `POST /api/playground/sessions`
+  - `GET /api/playground/sessions`
+  - `GET/PATCH /api/playground/sessions/{session_id}`
+  - `PATCH /api/playground/sessions/{session_id}/stage`
+- Sources:
+  - `POST/GET /api/playground/sessions/{session_id}/sources`
+  - `POST /api/playground/sessions/{session_id}/sources/search`
+  - `POST /api/playground/sessions/{session_id}/sources/{source_id}/index`
+  - `POST /api/playground/sessions/{session_id}/sources/upload`
+- Chat and readiness:
+  - `POST/GET /api/playground/sessions/{session_id}/chat`
+  - `POST /api/playground/sessions/{session_id}/readiness/evaluate`
+  - `GET /api/playground/sessions/{session_id}/readiness`
+- Tools:
+  - `GET /api/playground/tools`
+  - `POST /api/playground/tools/{tool_id}`
+  - `GET /api/playground/tools/runs/{session_id}`
+  - `GET /api/playground/tools/runs/{session_id}/{run_id}`
+
+## Playground Migration Notes
+
+- `20260311_03` creates staged playground core tables.
+- `20260311_04` adds `playground_tool_runs`.
+- `20260312_05` aligns staged playground schema with current ORM/service fields used by live runtime.
+
+If playground writes fail after a pull/deploy, run:
+
+```powershell
+alembic upgrade head
+```
 
 ## Image Studio Contracts
 

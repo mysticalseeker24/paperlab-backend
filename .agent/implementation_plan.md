@@ -10,11 +10,11 @@ Restructure backend from monolithic orchestrator endpoints into layered architec
 - `backend/paperlab-backend/.agent/platform_decisions.md`
 
 ## Verified Current Reality
-- HTTP routes and orchestration are centered in `app/main.py` and `app/pipeline.py`.
-- Job tracking is in-memory only (`orchestrator.jobs`) and not durable.
-- `process_paper` returns a route-level job_id, but `orchestrator.run()` creates a different internal job_id.
-- No Neon DB integration, SQLAlchemy models, Alembic migrations, ARQ workers, or Temporal setup yet.
-- Current image generation exists inside pipeline agents, but not as a standalone product feature API.
+- Image generation vertical slice is productionized with durable DB-backed `image_jobs` and ARQ worker integration.
+- B0 schema foundation and pgvector extension are live via Alembic migrations.
+- Staged playground APIs are integrated under `/api/playground/*` with sessions, sources/discovery, chat/readiness, and tools/run-history endpoints.
+- Current backend still contains legacy monolithic pipeline paths in `app/main.py` + `app/pipeline.py` that are pending full B2 extraction.
+- OpenRouter + AtlasCloud are the active provider surface; discovery uses federated literature APIs.
 
 ## Verified Current Reality (Post B1 and Provider Consolidation)
 - B1 job endpoints and durable `image_jobs` persistence are active.
@@ -72,6 +72,20 @@ Restructure backend from monolithic orchestrator endpoints into layered architec
 1. ~~Accept paper PDF input in image generation contract (`paper_pdf`).~~
 2. ~~Add worker-side prompt enrichment for generic requests (for example: "I need images generated for this paper").~~
 3. ~~Wire frontend prompt panel to upload PDF and submit it with generation requests.~~
+
+## Phase B1.5 - Playground Runtime Stabilization (COMPLETED: 2026-03-12)
+1. ~~Diagnose live playground runtime failures using end-to-end API flow tests (`create session -> search -> add source -> chat -> readiness`).~~
+2. ~~Fix migration drift between staged playground DDL and current ORM/service contract.~~
+   - ~~Added `20260312_05_playground_schema_alignment.py`.~~
+3. ~~Fix Postgres UUID/string mismatches in playground ORM mappings (`app/db/models.py`).~~
+4. ~~Fix source/chunk persistence ordering to satisfy FK constraints (`app/services/playground_store.py`).~~
+5. ~~Expand utility playground endpoints (`/sources/search`, `/sources/pdf-resolve`, `/sources/pdf-proxy`, session PDF upload).~~
+6. ~~Harden provider config surface with OpenAlex/S2/Crossref env-driven headers and resilient provider fallback behavior.~~
+
+### B1.5 Verification Evidence
+- `alembic upgrade head` reached `20260312_05` successfully.
+- Live health checks remained healthy after migration + service restarts.
+- Live flow test succeeded for term `memory`: source discovery, source add, grounded chat response, readiness evaluation.
 
 ## Phase B2 - Main Pipeline Restructure
 1. Extract routers from `app/main.py`.
