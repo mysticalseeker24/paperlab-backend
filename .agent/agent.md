@@ -1,5 +1,23 @@
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: Playground tools hardening (request guardrails + validation tests).
+
+#### What This Session Did
+- Hardened staged tool execution validation in `app/services/playground_tools.py` with centralized guardrails:
+  - allow-listed tool IDs (`source-search`, `source-stats`, `readiness-check`)
+  - minimum query length for `source-search`
+  - provider and sort allow-lists
+  - year range consistency checks
+  - bounded search limit clamping (1-50)
+- Updated tool-run schema mapping in `app/schemas/tool_run.py` so API `result` correctly maps from persisted `result_payload`.
+- Added backend unit tests for tool request validation in `tests/test_playground_tools_validation.py`.
+
+#### Validation
+- Compile checks passed for updated service/schema/test modules.
+- Unit tests passed: `python -m unittest tests.test_playground_tools_validation -v` (6/6 passing).
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: Playground Slice 5 tools integration and migration-chain validation.
 
 #### What This Session Did

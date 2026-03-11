@@ -112,6 +112,18 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - corrected `20260311_03` parent to `20260311_02`
   - shortened revision IDs to fit existing `alembic_version.version_num` width (`20260311_03`, `20260311_04`)
 
+### Slice 6 Hardening Progress (COMPLETED: 2026-03-11)
+- Added strict request guardrails for staged tool execution in `app/services/playground_tools.py`:
+  - unknown tool rejection
+  - source-search query minimum enforcement
+  - provider and sort allow-list validation
+  - year range sanity checks (`year_from <= year_to`)
+  - bounded source-search limit clamping (1-50)
+- Fixed response contract mapping for tool runs so API field `result` maps from persisted `result_payload` in `app/schemas/tool_run.py`.
+- Added backend unit tests for tool validation:
+  - `tests/test_playground_tools_validation.py`
+  - validated via `python -m unittest tests.test_playground_tools_validation -v`.
+
 6. Config and docs
 - Merge only required env keys into `.env.example`.
 - Keep `.agent/context.md` synced across frontend/backend at every milestone.

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class ToolRunRequest(BaseModel):
@@ -24,7 +24,7 @@ class ToolRunResponse(BaseModel):
     session_id: uuid.UUID
     tool_id: str
     status: str
-    result: dict[str, Any] | None = None
+    result: dict[str, Any] | None = Field(default=None, validation_alias="result_payload")
     error_message: str | None = None
     model_used: str | None = None
     tokens_used: int = 0
@@ -33,4 +33,4 @@ class ToolRunResponse(BaseModel):
     created_at: datetime
     completed_at: datetime | None = None
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)

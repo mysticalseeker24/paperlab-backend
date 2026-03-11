@@ -18,6 +18,57 @@ from app.services.playground_readiness import evaluate_readiness
 from app.services.playground_store import get_session
 
 
+ALLOWED_TOOL_IDS = {"source-search", "source-stats", "readiness-check"}
+ALLOWED_PROVIDERS = {"openalex", "semantic_scholar", "crossref", "arxiv"}
+ALLOWED_SORT_BY = {"relevance", "citations", "year"}
+
+
+def _as_int(value: Any, *, default: int, min_value: int, max_value: int) -> int:
+    try:
+        parsed = int(value)
+    except Exception:
+        parsed = default
+    return max(min_value, min(max_value, parsed))
+
+
+def validate_tool_request(tool_id: str, body: ToolRunRequest) -> dict[str, Any]:
+    if tool_id not in ALLOWED_TOOL_IDS:
+        raise ValueError(f"Unknown tool_id: {tool_id}")
+
+    params = body.params if isinstance(body.params, dict) else {}
+
+    if body.year_from and body.year_to and body.year_from > body.year_to:
+        raise ValueError("year_from cannot be greater than year_to")
+
+    if tool_id == "source-search":
+        if len((body.query or "").strip()) < 2:
+            raise ValueError("source-search requires query with at least 2 characters")
+
+        raw_providers = params.get("providers")
+        providers: list[str] | None = None
+        if raw_providers is not None:
+            if not isinstance(raw_providers, list):
+                raise ValueError("providers must be a list when provided")
+            providers = [str(p) for p in raw_providers if str(p) in ALLOWED_PROVIDERS]
+            if not providers:
+                raise ValueError("providers did not contain any supported provider")
+
+        sort_by = str(params.get("sort_by", "relevance"))
+        if sort_by not in ALLOWED_SORT_BY:
+            raise ValueError("sort_by must be one of relevance, citations, year")
+
+        limit = _as_int(params.get("limit", 20), default=20, min_value=1, max_value=50)
+
+        return {
+            "providers": providers,
+            "sort_by": sort_by,
+            "limit": limit,
+        }
+
+    # Non-search tools should ignore query/filters to keep behavior deterministic.
+    return {}
+
+
 def list_available_tools() -> list[dict[str, Any]]:
     return [
         {
@@ -56,6 +107,7 @@ async def _compute_source_stats(db: AsyncSession, session_id: str) -> dict[str, 
 
 
 async def execute_tool_run(db: AsyncSession, tool_id: str, body: ToolRunRequest) -> PlaygroundToolRun:
+    normalized = validate_tool_request(tool_id, body)
     session_id = str(body.session_id)
     session = await get_session(db, session_id)
     if session is None:
@@ -75,15 +127,13 @@ async def execute_tool_run(db: AsyncSession, tool_id: str, body: ToolRunRequest)
     started = time.perf_counter()
     try:
         if tool_id == "source-search":
-            providers = body.params.get("providers") if isinstance(body.params, dict) else None
-            sort_by = body.params.get("sort_by", "relevance") if isinstance(body.params, dict) else "relevance"
             req = SourceSearchRequest(
                 query=body.query,
-                providers=providers,
-                limit=int((body.params or {}).get("limit", 20)),
+                providers=normalized.get("providers"),
+                limit=normalized.get("limit", 20),
                 year_from=body.year_from,
                 year_to=body.year_to,
-                sort_by=sort_by,
+                sort_by=normalized.get("sort_by", "relevance"),
             )
             search_result = await search_sources(req)
             result_payload = search_result.model_dump()
