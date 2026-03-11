@@ -167,10 +167,10 @@ async def process_paper(
     if file and file.filename:
         upload_dir = OUTPUT_DIR / "uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
-        pdf_path = str(upload_dir / f"{job_id}_{file.filename}")
-        with open(pdf_path, "wb") as f:
-            content = await file.read()
-            f.write(content)
+        target_path = upload_dir / f"{job_id}_{file.filename}"
+        pdf_path = str(target_path)
+        content = await file.read()
+        await asyncio.to_thread(target_path.write_bytes, content)
         logger.info(f"Uploaded PDF: {pdf_path} ({len(content):,} bytes)")
 
     if not pdf_path and not paper_text:
@@ -297,10 +297,10 @@ async def process_sync(
     if file and file.filename:
         upload_dir = OUTPUT_DIR / "uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
-        pdf_path = str(upload_dir / f"sync_{file.filename}")
-        with open(pdf_path, "wb") as f:
-            content = await file.read()
-            f.write(content)
+        target_path = upload_dir / f"sync_{file.filename}"
+        pdf_path = str(target_path)
+        content = await file.read()
+        await asyncio.to_thread(target_path.write_bytes, content)
 
     if not pdf_path and not paper_text:
         raise HTTPException(400, "Upload a PDF or provide text.")
