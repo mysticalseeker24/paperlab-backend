@@ -18,8 +18,8 @@ Merge staged Playground integration cleanly into `main` while preserving traceab
 - `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api tests.test_playground_tools_db_integration -v`
 - Manual smoke calls on `/api/playground/*` key endpoints
 
-3. Confirm snapshot isolation:
-- `rg "playground_snapshot" app` should return no runtime imports.
+3. Confirm snapshot decommissioning:
+- No runtime imports should reference `playground_snapshot`.
 
 ## Squash Merge Steps
 1. Open PR from `integration/playground-restructure` to `main`.
@@ -30,7 +30,7 @@ Merge staged Playground integration cleanly into `main` while preserving traceab
   - Added staged migrations (`20260311_03`, `20260311_04`)
   - Added provider discovery + tool run tracking
   - Added validation/api/db integration tests
-  - Preserved `playground_snapshot/**` as reference-only
+  - Removed `playground_snapshot/**` after staged migration completion
 
 ## Post-Merge Steps
 1. Pull updated `main` locally.

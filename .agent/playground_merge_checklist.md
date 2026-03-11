@@ -8,7 +8,7 @@ Target branch: `main`
 - Staged playground API and persistence layers are integrated under `/api/playground/*`.
 - Source discovery providers are integrated through staged discovery service.
 - Tool execution and run history are integrated with guardrails and tests.
-- `playground_snapshot/` is preserved as a lossless import reference and should remain isolated from runtime paths.
+- `playground_snapshot/` has been removed after staged migration completion.
 
 ## Commit Inventory (`origin/main..integration/playground-restructure`)
 - `5c1fee1` test: add playground tools API endpoint coverage
@@ -42,7 +42,7 @@ Target branch: `main`
   - `POST /api/playground/sessions/{session_id}/sources/search`
   - `POST /api/playground/tools/source-stats`
   - `GET /api/playground/tools/runs/{session_id}`
-- [ ] Confirm no runtime imports from `playground_snapshot/` paths.
+- [ ] Confirm no stale references remain to removed `playground_snapshot/` paths.
 - [ ] Confirm existing B0/B1 routes remain unchanged:
   - `POST /api/images/generate`
   - `GET /api/jobs/{job_id}`
@@ -66,5 +66,5 @@ Target branch: `main`
   - `.agent/context.md`
   - `.agent/playground_integration_plan.md`
   - `.agent/playground_merge_checklist.md`
-- Preserved snapshot reference:
-  - `playground_snapshot/**`
+- Removed snapshot reference:
+  - `playground_snapshot/**` (deleted)

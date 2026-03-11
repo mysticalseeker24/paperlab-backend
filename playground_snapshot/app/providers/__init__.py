@@ -1,1 +1,0 @@
-"""Literature provider adapters package."""

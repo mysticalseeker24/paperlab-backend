@@ -9,7 +9,7 @@ Target: `main`
 - Adds staged persistence models and forward Alembic migrations for playground data.
 - Adds provider-backed source discovery (`openalex`, `semantic_scholar`, `crossref`, `arxiv`).
 - Adds staged tool execution and run-history tracking (`playground_tool_runs`).
-- Preserves the imported contributor snapshot under `playground_snapshot/**` as non-runtime reference.
+- Removes the imported contributor snapshot directory `playground_snapshot/**` after staged migration completion.
 
 ## Core Runtime Areas Changed
 - Router: `app/api/routers/playground.py`
@@ -30,7 +30,7 @@ Target: `main`
   - Total: 12 passing tests
 
 ## Main Risks To Review
-- Ensure no production runtime path imports from `playground_snapshot/**`.
+- Ensure no production/runtime docs still assume `playground_snapshot/**` exists.
 - Verify migration application in deployment environment (Neon/Postgres) beyond local run.
 - Confirm existing B0/B1 endpoints are behaviorally unchanged:
   - `POST /api/images/generate`

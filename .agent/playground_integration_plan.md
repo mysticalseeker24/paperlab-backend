@@ -9,7 +9,7 @@ Integrate contributor work from `origin/feature/playground` into the current bac
 - Created tag: `backup-main-before-playground-2026-03-11`
 - Created preserve branch: `preserve/feature-playground` (tracks `origin/feature/playground`)
 - Created integration branch: `integration/playground-restructure` (from `origin/main`)
-- Imported full contributor branch snapshot into: `playground_snapshot/`
+- Imported full contributor branch snapshot into: `playground_snapshot/` (removed after staged migration completion)
 
 ## Strategy
 Use staged migration from snapshot into current architecture. Do not directly merge unrelated histories into `main`.
