@@ -124,6 +124,18 @@ Use staged migration from snapshot into current architecture. Do not directly me
   - `tests/test_playground_tools_validation.py`
   - validated via `python -m unittest tests.test_playground_tools_validation -v`.
 
+### Slice 7 API Test Progress (COMPLETED: 2026-03-11)
+- Added endpoint-level tests for staged playground tools routes:
+  - `tests/test_playground_tools_api.py`
+- Test coverage includes:
+  - `GET /api/playground/tools`
+  - `POST /api/playground/tools/{tool_id}` success + 400 validation failure path
+  - `GET /api/playground/tools/runs/{session_id}` missing-session 404 path
+  - `GET /api/playground/tools/runs/{session_id}/{run_id}` missing-run 404 path
+- Validated combined test suite:
+  - `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api -v`
+  - result: 11 tests passing.
+
 6. Config and docs
 - Merge only required env keys into `.env.example`.
 - Keep `.agent/context.md` synced across frontend/backend at every milestone.

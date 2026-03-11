@@ -1,5 +1,22 @@
 ### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
 **State**: `POST-EXECUTION`
+**Scope**: Playground tools endpoint test coverage.
+
+#### What This Session Did
+- Added endpoint-level API tests for staged playground tools in `tests/test_playground_tools_api.py`.
+- Tests run router endpoints using FastAPI dependency overrides and mocked service calls (no live DB dependency).
+- Covered:
+  - `GET /api/playground/tools` payload shape
+  - `POST /api/playground/tools/{tool_id}` 400 handling on validation errors
+  - response mapping from persisted `result_payload` to API `result`
+  - 404 handling for missing sessions/runs in `/api/playground/tools/runs/*`
+
+#### Validation
+- Compile check passed for API test module.
+- Combined test suite passed: `python -m unittest tests.test_playground_tools_validation tests.test_playground_tools_api -v` (11/11 passing).
+
+### Session: 2026-03-11 | Agent: GitHub Copilot | Model: GPT-5.3-Codex
+**State**: `POST-EXECUTION`
 **Scope**: Playground tools hardening (request guardrails + validation tests).
 
 #### What This Session Did
